@@ -1,0 +1,55 @@
+name: Release
+
+# Creates a GitHub Release (tag vX.Y.Z) with the .vsix whenever package.json gets a new version on main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - release/**
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if the release already exists
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Release v${{ steps.v.outputs.version }} already exists."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check files
+        if: steps.exists.outputs.skip == 'false'
+        run: |
+          V=${{ steps.v.outputs.version }}
+          test -f "release/token-guard-$V.vsix" || { echo "::error::release/token-guard-$V.vsix is missing"; exit 1; }
+          test -f "release/RELEASE_NOTES_v$V.md" || { echo "::error::release/RELEASE_NOTES_v$V.md is missing"; exit 1; }
+
+      - name: Create release
+        if: steps.exists.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          gh release create "v$V" "release/token-guard-$V.vsix" \
+            --title "Token Guard v$V" \
+            --notes-file "release/RELEASE_NOTES_v$V.md" \
+            --target "$GITHUB_SHA" \
+            --latest
