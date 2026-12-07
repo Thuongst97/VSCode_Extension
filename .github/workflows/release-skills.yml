@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write   # npm trusted publishing (OIDC)
 
 jobs:
   release:
@@ -58,11 +59,18 @@ jobs:
           \`\`\`
           See packages/automotive-android-skills/README.md for agents, options and the toolkit."
 
-      - name: Publish to npm (if NPM_TOKEN is set)
+      - name: Publish to npm (trusted publishing or NPM_TOKEN)
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TRUSTED: ${{ vars.NPM_TRUSTED_PUBLISHING }}
         run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "NPM_TOKEN not set — skipping npm publish"; exit 0; fi
           V=${{ steps.v.outputs.version }}
           if npm view "automotive-android-skills@$V" version >/dev/null 2>&1; then echo "already on npm"; exit 0; fi
-          npm publish --access public
+          if [ "$TRUSTED" = "true" ]; then
+            npm install -g npm@latest >/dev/null   # trusted publishing needs npm >= 11.5
+            npm publish --access public            # OIDC, no token
+          elif [ -n "$NPM_TOKEN" ]; then
+            NODE_AUTH_TOKEN="$NPM_TOKEN" npm publish --access public
+          else
+            echo "No npm publishing configured (set repo variable NPM_TRUSTED_PUBLISHING=true or secret NPM_TOKEN) — skipping"
+          fi
