@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
+
+## [0.5.0] — 2026-12-07
+### Added
+- Six built-in Android Automotive agents: AAOS Architect, AAOS App Dev (Kotlin), AAOS Platform Dev (Java), AAOS Test Engineer, AAOS Code Reviewer, AAOS Debugger — with handoff buttons.
+- Shared Kotlin/Java automotive instructions for `.kt`, `.java`, `.kts`, `Android.bp`, `AndroidManifest.xml`.
+- Setting `tokenGuard.agents.automotive` to show or hide them.
+- Bilingual README (English / Tiếng Việt).
+
+## [0.4.0] — 2026-12-06
+### Added
+- **Lean** custom agent with a restricted tool set and token-saving instructions.
+- Agent-mode tools: `trimLog`, `readSymbol`, `runTrimmed` (full output always saved to a file).
+- Skills: `android-log-triage`, `build-error-fix`.
+- Command **Customize Lean Agent**; `/stats` reports tokens kept out by the tools.
+
+## [0.3.3] — 2026-12-06
+### Added
+- Token Guard icon for the `@lean` participant and the Extensions view.
+
+## [0.3.2] — 2026-12-06
+### Added
+- **Auto** helper choice = cheapest Copilot model (GPT-6 Luna → Claude Haiku 5.5 → GPT-5.4 nano → mini/flash).
+- Model pickers in Settings (`Select Helper Model…`, `Select Model for @lean…`).
+- Benchmark v0.3 (helper tokens counted): −80 % tokens, 58/58 tests.
+
+## [0.3.0]
+### Changed
+- Whole UI in English.
+### Added
+- Helper model with fallback: company model first, cheap Copilot model when it is missing or failing (5-minute cooldown).
+- `tokenGuard.model.vendor` / `tokenGuard.model.family` to force a model for `@lean`.
+
+## [0.2.0]
+### Added
+- Mask old code in history and attach the current code from disk.
+- Build/test log trimming (Gradle, Soong/Ninja, clang/javac, JUnit) and framework-frame filtering.
+- Full log saved with an **Open full log** button.
+### Changed
+- Spec rewrite only for prompts ≥ 150 tokens.
+
+## [0.1.0]
+### Added
+- `@lean` participant: router, history summaries, log trimming, spec rewrite, code context limits, token budget.

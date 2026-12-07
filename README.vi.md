@@ -1,0 +1,210 @@
+<div align="center">
+
+<img src="media/icon-128.png" width="96" alt="Token Guard icon"/>
+
+# Token Guard
+
+**Tiết kiệm token Copilot mà không giảm chất lượng code — kèm sẵn một đội agent chuyên Android Automotive.**
+
+[English](README.md) · **Tiếng Việt**
+
+![version](https://img.shields.io/badge/version-0.5.0-2563eb)
+![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A5%201.96-007ACC?logo=visualstudiocode&logoColor=white)
+![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7280)
+![license](https://img.shields.io/badge/license-MIT-16a34a)
+
+</div>
+
+---
+
+## Mục lục
+- [Vì sao cần Token Guard](#vì-sao-cần-token-guard)
+- [Tính năng](#tính-năng)
+- [Cài đặt](#cài-đặt)
+- [Bắt đầu nhanh](#bắt-đầu-nhanh)
+- [Bộ agent Android Automotive](#bộ-agent-android-automotive)
+- [Tool và skill cho agent mode](#tool-và-skill-cho-agent-mode)
+- [Helper model (model công ty hoặc model Copilot rẻ)](#helper-model)
+- [Cấu hình](#cấu-hình)
+- [Lệnh](#lệnh)
+- [Benchmark](#benchmark)
+- [Cách hoạt động](#cách-hoạt-động)
+- [Giới hạn](#giới-hạn)
+- [Cấu trúc mã nguồn](#cấu-trúc-mã-nguồn)
+- [Changelog](CHANGELOG.md) · [License](LICENSE)
+
+## Vì sao cần Token Guard
+
+Coding agent tốn phần lớn token vào những thứ model không cần: log thô, code cũ lặp lại trong lịch sử chat, đọc cả file chỉ để xem một hàm, output build dài. Token Guard loại bỏ phần thừa đó **trước khi** gửi sang Copilot, luôn giữ đường lấy lại dữ liệu đầy đủ, và theo dõi ngân sách token — hữu ích cho công việc hằng ngày lẫn các cuộc thi giới hạn token.
+
+## Tính năng
+
+| | Tính năng | Tác dụng |
+|---|---|---|
+| 💬 | **Chat participant `@lean`** | Nén log, lịch sử và code context rồi gửi sang Copilot. Sau mỗi câu trả lời hiện số token vào / ra / tiết kiệm. |
+| 🤖 | **Agent Lean** | Agent Copilot với bộ tool giới hạn và luật tiết kiệm: đọc theo đoạn, không đọc log thô, trả lời ngắn. |
+| 🚗 | **6 agent Android Automotive** | Kiến trúc, dev app Kotlin, dev platform Java, test, review, debug — nối với nhau bằng nút handoff. |
+| 🛠️ | **3 tool cho agent mode** | `#trimLog`, `#readSymbol`, `#runTrimmed` trả kết quả gọn; output đầy đủ luôn được lưu ra file. |
+| 📚 | **2 skill** | `/android-log-triage`, `/build-error-fix`. |
+| 🧠 | **Helper model** | Dùng model OpenAI-compatible của công ty cho việc rẻ (phân loại câu hỏi, tóm tắt, rút gọn log); dự phòng bằng model Copilot rẻ nhất. |
+| 📊 | **Ngân sách token** | Bộ đếm trên status bar, cảnh báo ở 70 % / 90 %, báo cáo `/stats`. |
+
+<p align="center">
+  <img src="docs/images/agents-dropdown.png" width="280" alt="Danh sách agent"/>
+  &nbsp;
+  <img src="docs/images/extension.png" width="520" alt="Trang extension"/>
+</p>
+
+## Cài đặt
+
+1. Tải [`release/token-guard-0.5.0.vsix`](release/token-guard-0.5.0.vsix).
+2. VS Code → **Extensions** → `…` → **Install from VSIX…** (hoặc `code --install-extension token-guard-0.5.0.vsix`).
+3. Đăng nhập GitHub Copilot, hoặc tự thêm model bằng **Chat: Manage Language Models** (BYOK).
+
+Yêu cầu: VS Code 1.96 trở lên (custom agent và skill cần bản VS Code mới). Chạy trên Windows, macOS và Linux.
+
+## Bắt đầu nhanh
+
+**Cách A — chat participant.** Gõ `@lean` một lần trong Copilot Chat; các tin nhắn sau tự giữ `@lean`.
+
+| Lệnh | Ý nghĩa |
+|---|---|
+| `@lean <câu hỏi>` | Phân loại → nén → Copilot |
+| `@lean /code …` | Bỏ qua bước phân loại, luôn gửi Copilot (vẫn nén) |
+| `@lean /ask …` | Chỉ hỏi helper model (0 token Copilot nếu dùng model công ty) |
+| `@lean /raw …` | Gửi Copilot **không nén** — dùng để so sánh |
+| `@lean /stats` | Báo cáo token theo thành phần và tổng tiết kiệm |
+
+**Cách B — agent.** Chọn **Lean** (hoặc một agent **AAOS**) trong dropdown **Agent**. Mọi tin nhắn trong phiên sẽ dùng agent đó — không cần gõ `@`.
+
+> **Mẹo:** nếu gặp lỗi *"Language model unavailable"*, hãy chọn một model cụ thể (vd. Claude Haiku 5.5) thay cho **Auto** trong model picker.
+
+## Bộ agent Android Automotive
+
+| Agent | Vai trò | Sửa file | Chuyển tiếp sang |
+|---|---|---|---|
+| **AAOS Architect** | Lập kế hoạch: tầng nào, Car API, permission, test, rủi ro | Không | App Dev · Platform Dev · Test Engineer |
+| **AAOS App Dev** | App Kotlin: `CarPropertyManager`, Car App Library, Compose, coroutines/Flow | Có | Test Engineer · Code Reviewer |
+| **AAOS Platform Dev** | Platform Java: CarService, AIDL, VHAL client, `Android.bp`, SELinux | Có | Test Engineer · Code Reviewer |
+| **AAOS Test Engineer** | JUnit, MockK/Mockito, coroutines-test, Robolectric, atest | Có | App Dev · Code Reviewer |
+| **AAOS Code Reviewer** | Review theo checklist automotive, xếp lỗi từ Critical → Nit | Không | App Dev · Platform Dev |
+| **AAOS Debugger** | Tìm nguyên nhân từ logcat, tombstone, ANR, `dumpsys car_service` | Không | App Dev · Platform Dev |
+
+Luồng thường dùng: **Architect → Implement → Write tests → Review → Fix findings**. Khi có bug: **Debugger → Fix it**.
+Luật chung cho `.kt`, `.java`, `Android.bp`, `AndroidManifest.xml` được áp dụng tự động.
+Tắt cả bộ bằng `tokenGuard.agents.automotive: false`. Muốn chỉnh một agent: chép file từ `agents/automotive/` vào `.github/agents/` của project rồi đổi `name`.
+
+## Tool và skill cho agent mode
+
+| Tool | Dùng thay cho | Kết quả |
+|---|---|---|
+| `#trimLog` | Đọc log thô | Log logcat / tombstone / Gradle / Soong / JUnit chỉ còn lỗi và frame liên quan (vd. 689 → 20 dòng) |
+| `#readSymbol` | Đọc cả file | Đúng một hàm, method hoặc class kèm số dòng (Kotlin, Java, C/C++, Python, TS, …) |
+| `#runTrimmed` | Chạy build trong terminal | Exit code + chỉ phần lỗi; hỏi xác nhận trước khi chạy |
+
+Skill: **`/android-log-triage`** (tìm nguyên nhân crash/ANR, gợi ý CarService, VHAL, SELinux) và **`/build-error-fix`** (lỗi Gradle, Soong, CMake, test).
+
+Chạy **Token Guard: Customize Lean Agent** để chép agent Lean vào `.github/agents/` rồi đổi tool bằng **Configure Tools…**
+
+<p align="center"><img src="docs/images/configure-tools.png" width="720" alt="Configure tools"/></p>
+
+## Helper model
+
+Helper làm các việc rẻ: phân loại câu hỏi kiến thức, tóm tắt lượt cũ, viết lại prompt tiếng Việt dài thành spec tiếng Anh, rút gọn log, dịch câu trả lời.
+
+```jsonc
+// settings.json
+{
+  "tokenGuard.company.baseUrl": "https://<company-host>/v1",
+  "tokenGuard.company.model": "<tên model>",
+  "tokenGuard.company.apiStyle": "chat",        // hoặc "completion"
+  "tokenGuard.helper.provider": "auto"          // model công ty trước, rồi model Copilot rẻ nhất
+}
+```
+Lưu API key bằng **Token Guard: Set Company API Key** (nằm trong SecretStorage của VS Code). Endpoint dùng chứng chỉ tự ký? Mở VS Code với `NODE_EXTRA_CA_CERTS=/path/ca.pem`.
+
+Với `auto`, nếu model công ty chưa cấu hình hoặc lỗi, Token Guard chuyển sang **model Copilot rẻ nhất** (GPT-6 Luna → Claude Haiku 5.5 → GPT-5.4 nano → nhóm mini/flash) và thử lại model công ty sau 5 phút. Token của helper trên Copilot được tính vào ngân sách, nên mặc định chỉ việc `summary` chạy trên Copilot (`tokenGuard.helper.copilotTasks`).
+
+## Cấu hình
+
+| Setting | Mặc định | Mô tả |
+|---|---|---|
+| `tokenGuard.budget.limit` | `50000` | Ngân sách token Copilot mỗi phiên |
+| `tokenGuard.history.keepRecentTurns` | `3` | Số lượt giữ nguyên văn; lượt cũ hơn được tóm tắt |
+| `tokenGuard.history.maskOldCode` | `true` | Thay code cũ bằng ghi chú + gắn code hiện tại từ disk |
+| `tokenGuard.history.keepCodeTurns` | `1` | Số câu trả lời gần nhất giữ nguyên code |
+| `tokenGuard.router.enabled` | `true` | Cho helper trả lời câu hỏi kiến thức |
+| `tokenGuard.spec.rewrite` / `spec.minTokens` | `auto` / `150` | Viết lại prompt dài thành spec tiếng Anh |
+| `tokenGuard.log.minLines` / `log.aiDigestAboveLines` | `20` / `80` | Ngưỡng nhận diện log và nhờ AI rút gọn |
+| `tokenGuard.context.maxLines` | `200` | Số dòng code tối đa đưa vào context |
+| `tokenGuard.output.language` | `auto` | `auto` · `vi` · `en` · `translate` |
+| `tokenGuard.helper.provider` | `auto` | `auto` · `company` · `copilot` · `off` |
+| `tokenGuard.helper.copilotTasks` | `["summary"]` | Việc helper được phép chạy trên Copilot |
+| `tokenGuard.model.vendor` / `model.family` | trống | Cố định model cho `@lean` |
+| `tokenGuard.agents.automotive` | `true` | Hiện bộ agent AAOS và luật chung |
+
+## Lệnh
+
+`Token Guard:` Set Company API Key · Test Company Endpoint · Test Helper Model · Select Helper Model… · Select Model for @lean… · Customize Lean Agent · Show Stats · Reset Budget · Open Full Log
+
+## Benchmark
+
+5 bài code (CAN parser, sửa bug từ logcat, file 596 dòng, SOME/IP, phiên 8 lượt), 58 test ẩn. Claude Sonnet đóng vai Copilot; helper = model Copilot rẻ nhất; **đã tính cả token của helper**.
+
+| Bài | Không dùng Token Guard | Có Token Guard | Tiết kiệm | Test |
+|---|---|---|---|---|
+| Sửa bug từ logcat (log 560 dòng) | 49.9k | 4.2k | **−92 %** | 8/8 |
+| File lớn (596 dòng) | 21.5k | 2.1k | **−90 %** | 9/9 |
+| Phiên dài (8 lượt) | 39.3k | 12.1k | **−69 %** | 12/12 |
+| CAN parser | 16.9k | 5.5k | −67 % | 15/15 |
+| SOME/IP | 7.2k | 3.4k | −53 % | 14/14 |
+| **Tổng** | **134.8k** | **27.3k** | **−80 %** | **58/58**, đúng ngay lần đầu 20/20 |
+
+Chi phí ước tính (Sonnet 5.5 làm model chính, Haiku 5.5 làm helper): $0.42 → $0.084. Mỗi nhánh chạy 1 lần; giá theo bảng giá GitHub Copilot (10/2026). Chi tiết và harness: [`benchmark/RESULTS.md`](benchmark/RESULTS.md).
+
+## Cách hoạt động
+
+```
+@lean <câu hỏi>
+  ├─ Router (helper)      câu hỏi kiến thức → helper trả lời (0 token Copilot)
+  ├─ Lịch sử              giữ N lượt gần nhất, lượt cũ được tóm tắt (có cache, tăng dần)
+  ├─ Code cũ              được che; bản hiện tại đọc lại từ disk
+  ├─ Log                  lọc bằng rule (logcat, tombstone, Gradle, Soong, JUnit) → lưu log đầy đủ
+  ├─ Spec                 prompt tiếng Việt dài → spec tiếng Anh gọn (code được bảo vệ bằng placeholder)
+  ├─ Code context         selection / hàm đang đứng / #file, có giới hạn số dòng
+  └─ Copilot (vscode.lm)  + luật "chỉ trả code đã sửa" + ngân sách
+```
+
+Copilot trong VS Code đã tự làm compaction, prompt caching, deferred tools, sửa bằng diff và `read_file` theo dải dòng; Token Guard không làm lại những phần đó. Cache giảm **tiền** chứ không giảm **số token** — khi cuộc thi đếm token, các bước lọc của Token Guard vẫn có tác dụng.
+
+## Giới hạn
+
+- `@lean` chỉ tối ưu các yêu cầu đi qua `@lean`; các agent tối ưu bằng luật và tool, không sửa prompt gốc của Copilot.
+- Số token là ước lượng bằng `countTokens`, không phải số liệu tính tiền.
+- Mỗi lượt `@lean` có thể thêm 1–3 lần gọi helper (chậm hơn một chút).
+- Build AOSP (`m`) cần Linux; các phần khác chạy được trên mọi hệ điều hành.
+
+## Cấu trúc mã nguồn
+
+```
+src/extension.ts      handler @lean, phân loại, ghép message, lệnh
+src/tools.ts          trimLog, readSymbol, runTrimmed (tool cho agent mode)
+src/helper.ts         chọn helper: model công ty ↔ model Copilot rẻ nhất
+src/companyLlm.ts     client OpenAI-compatible (chat & completion)
+src/context.ts        lịch sử → lượt, tóm tắt có cache, code context
+src/logTrimmer.ts     lọc log bằng rule
+src/codeGuard.ts      che code và placeholder
+src/budget.ts         status bar, thống kê
+src/modelPicker.ts    QuickPick chọn model trong Settings
+src/prompts.ts        toàn bộ system prompt
+agents/               Lean + agents/automotive/*.agent.md
+skills/               android-log-triage, build-error-fix
+instructions/         luật chung AAOS Kotlin/Java
+benchmark/            harness benchmark và kết quả
+```
+
+Build từ mã nguồn: `npm install && npm run compile`, nhấn **F5** để debug, `npx @vscode/vsce package` để tạo file `.vsix`.
+
+## License
+
+[MIT](LICENSE)
