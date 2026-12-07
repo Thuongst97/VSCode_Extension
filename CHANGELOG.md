@@ -2,6 +2,13 @@
 
 All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.8.0] — 2026-12-07
+### Added
+- **Compose Test Engineer** agent: Compose UI tests for every Figma state, interactions, accessibility checks, font scale / RTL / dark theme, optional screenshot tests; runs on the JVM and on the board.
+- Skill `compose-ui-testing`.
+### Changed
+- Figma UI Dev and Figma Delivery hand off to / use Compose Test Engineer for UI tests.
+
 ## [0.7.0] — 2026-12-07
 ### Added
 - **Figma Delivery** agent: Figma → screen spec → implement → build → install on the board → test on device → evidence report.

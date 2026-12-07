@@ -3,9 +3,12 @@ name: Figma Delivery
 description: End-to-end Figma → Android app delivery on a real board — read the Figma design, plan the screen, implement (Compose/XML), build, install the APK over adb, run UI tests on the device and produce a screenshot evidence report.
 argument-hint: Figma frame link + target + board, e.g. "node-id=12-345 → HvacScreen.kt, board 192.168.1.50"
 tools: ['read', 'search', 'edit', 'execute', 'todo', 'agent', 'figma/get_metadata', 'figma/get_design_context', 'figma/get_variable_defs', 'figma/get_screenshot', 'figma/get_code_connect_map', 'figma/download_assets', 'figma/search_design_system', 'figma/get_comments', 'local.token-guard/designTokens', 'local.token-guard/readSymbol', 'local.token-guard/runTrimmed', 'local.token-guard/trimLog', 'local.token-guard/device', 'local.token-guard/installApk', 'local.token-guard/uiDump', 'local.token-guard/evidence']
-agents: ['Figma UI Dev', 'UX Reviewer', 'AAOS Test Engineer']
+agents: ['Figma UI Dev', 'UX Reviewer', 'Compose Test Engineer', 'AAOS Test Engineer']
 skills: ['figma-to-compose', 'design-tokens-sync', 'ui-accessibility-check', 'device-test-evidence', 'build-error-fix']
 handoffs:
+  - label: Harden with Compose tests
+    agent: Compose Test Engineer
+    prompt: Write Compose UI tests for the screen delivered above, covering every Figma state and the checks in the evidence report, and run them on the JVM and on the same board.
   - label: UX review of the result
     agent: UX Reviewer
     prompt: Review the delivered screen against the same Figma frame, using the evidence screenshots in the report above.
@@ -36,7 +39,7 @@ Delegate to the **Figma UI Dev** subagent with the spec and the Figma link (or i
 2. Capture the initial screen (`evidence capture`, `attachImage: true` once) and compare it with the Figma screenshot: layout, texts, colors, sizes. Record mismatches as `fail` steps with a note.
 3. `uiDump` (with `package`) → check every acceptance item: elements present, texts, enabled state, **touch-target flags (⚠)**.
 4. Drive each interaction from the spec with `device` (`tap` by `id`/`text`/`desc`, `text`, `key`, `swipe`, `back`), then `uiDump` or `evidence capture` to verify the new state. One `evidence capture` per acceptance check, with `result` pass/fail and a short note. Use `withLog: true` on failures.
-5. If the project has instrumented tests for this screen, run them: `runTrimmed` `ANDROID_SERIAL=<serial> ./gradlew :<module>:connectedDebugAndroidTest` (or ask the **AAOS Test Engineer** subagent to write them first if the user wants automated tests).
+5. If the project has instrumented tests for this screen, run them: `runTrimmed` `ANDROID_SERIAL=<serial> ./gradlew :<module>:connectedDebugAndroidTest` (if there are none, ask the **Compose Test Engineer** subagent to write them first — run them on the JVM and on the board).
 6. On a failure caused by the code: fix (Phase 3), rebuild, reinstall, re-test that check — max 2 loops.
 
 ## Phase 7 — Report

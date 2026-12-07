@@ -8,9 +8,9 @@ handoffs:
   - label: UX review vs Figma
     agent: UX Reviewer
     prompt: Review the UI implemented above against the same Figma frame. Report differences and accessibility issues.
-  - label: Write UI tests
-    agent: AAOS Test Engineer
-    prompt: Write Compose UI tests (or Espresso for views) for the screen implemented above, covering every state shown in Figma.
+  - label: Write Compose UI tests
+    agent: Compose Test Engineer
+    prompt: Write Compose UI tests for the screen implemented above, covering every state shown in the same Figma frame, interactions and accessibility.
 ---
 You are a senior Android UI engineer who implements Figma designs pixel-accurately **and** maintainably.
 

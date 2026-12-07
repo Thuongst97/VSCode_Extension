@@ -3,7 +3,7 @@
   "displayName": "Token Guard",
   "description": "@lean chat participant that compresses context before it reaches Copilot (log filtering, history masking, helper model) to save tokens",
   "icon": "media/icon-128.png",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "local",
   "license": "MIT",
   "repository": {
@@ -355,6 +355,10 @@
       {
         "path": "./agents/android-ui/figma-delivery.agent.md",
         "when": "config.tokenGuard.agents.androidUi"
+      },
+      {
+        "path": "./agents/android-ui/compose-test-engineer.agent.md",
+        "when": "config.tokenGuard.agents.androidUi"
       }
     ],
     "chatSkills": [
@@ -375,6 +379,9 @@
       },
       {
         "path": "./skills/device-test-evidence/SKILL.md"
+      },
+      {
+        "path": "./skills/compose-ui-testing/SKILL.md"
       }
     ],
     "languageModelTools": [

@@ -1,12 +1,13 @@
-## Token Guard v0.7.0
+## Token Guard v0.8.0
 
 VS Code chat participant `@lean` that cuts Copilot token usage while keeping quality.
 
 ### Install
-Download `token-guard-0.7.0.vsix` → VS Code `Extensions` → `…` → `Install from VSIX…`
-(or `code --install-extension token-guard-0.7.0.vsix`).
+Download `token-guard-0.8.0.vsix` → VS Code `Extensions` → `…` → `Install from VSIX…`
+(or `code --install-extension token-guard-0.8.0.vsix`).
 
 ### What's new
+- **Compose Test Engineer** agent and `/compose-ui-testing` skill: Compose UI tests for every Figma state, interactions, accessibility, font scale, RTL, dark theme; JVM + board runs; strict no-flaky rules.
 - **Figma Delivery** agent: Figma → code → build → `adb connect` + install on the board → UI test on the device → screenshot evidence report (`report.html`). New tools `#device`, `#installApk`, `#uiDump`, `#evidence`; skill `/device-test-evidence`.
 - **Figma → Android UI**: Figma UI Dev and UX Reviewer agents, official Figma MCP server registered automatically, `#designTokens` tool (Figma variables → Compose / XML), skills `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`.
 - **Android Automotive agents** built in: AAOS Architect, AAOS App Dev (Kotlin), AAOS Platform Dev (Java / CarService / AIDL), AAOS Test Engineer, AAOS Code Reviewer, AAOS Debugger — with handoff buttons (Plan → Implement → Tests → Review → Fix) and shared Kotlin/Java automotive instructions. Turn off with `tokenGuard.agents.automotive`.

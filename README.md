@@ -8,7 +8,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-![version](https://img.shields.io/badge/version-0.7.0-2563eb)
+![version](https://img.shields.io/badge/version-0.8.0-2563eb)
 ![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A5%201.96-007ACC?logo=visualstudiocode&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
@@ -45,9 +45,9 @@ Coding agents burn most of their tokens on things the model does not need: raw l
 | 💬 | **`@lean` chat participant** | Compresses logs, history and code context, then sends the request to Copilot. Shows tokens in / out / saved after every answer. |
 | 🤖 | **Lean agent** | A Copilot agent with a restricted tool set and token-saving rules: reads ranges, never raw logs, short answers. |
 | 🚗 | **6 Android Automotive agents** | Architect, Kotlin app dev, Java platform dev, test engineer, code reviewer and debugger, linked by handoff buttons. |
-| 🎨 | **3 Figma UI agents** | Figma UI Dev (Figma → Compose / XML), UX Reviewer (code vs Figma) and **Figma Delivery** — Figma → code → build → install on the board → test → evidence report. |
+| 🎨 | **4 Android UI agents** | Figma UI Dev (Figma → Compose / XML), UX Reviewer (code vs Figma), **Compose Test Engineer** (Compose UI tests for every Figma state) and **Figma Delivery** — Figma → code → build → install on the board → test → evidence report. |
 | 🛠️ | **8 agent-mode tools** | `#trimLog`, `#readSymbol`, `#runTrimmed`, `#designTokens`, `#device`, `#installApk`, `#uiDump`, `#evidence` — compact results, full output saved to files. |
-| 📚 | **6 skills** | `/android-log-triage`, `/build-error-fix`, `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`, `/device-test-evidence`. |
+| 📚 | **7 skills** | `/android-log-triage`, `/build-error-fix`, `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`, `/device-test-evidence`, `/compose-ui-testing`. |
 | 🧠 | **Helper model** | Uses your company's OpenAI-compatible model for cheap jobs (routing, summaries, log digest); falls back to the cheapest Copilot model. |
 | 📊 | **Budget** | Status-bar counter, warnings at 70 % / 90 %, `/stats` report. |
 
@@ -59,8 +59,8 @@ Coding agents burn most of their tokens on things the model does not need: raw l
 
 ## Install
 
-1. Download [`release/token-guard-0.7.0.vsix`](release/token-guard-0.7.0.vsix).
-2. VS Code → **Extensions** → `…` → **Install from VSIX…** (or `code --install-extension token-guard-0.7.0.vsix`).
+1. Download [`release/token-guard-0.8.0.vsix`](release/token-guard-0.8.0.vsix).
+2. VS Code → **Extensions** → `…` → **Install from VSIX…** (or `code --install-extension token-guard-0.8.0.vsix`).
 3. Sign in to GitHub Copilot, or add your own model with **Chat: Manage Language Models** (BYOK).
 
 Requirements: VS Code 1.96 or later (custom agents and skills need a recent VS Code). Works on Windows, macOS and Linux.
@@ -100,9 +100,10 @@ Turn the set off with `tokenGuard.agents.automotive: false`. To customize one, c
 
 | Agent | Role | Edits files | Hands off to |
 |---|---|---|---|
-| **Figma UI Dev** | Figma frame → Jetpack Compose or XML views: tokens, reused components, all states, previews; phone and car rules | Yes | UX Reviewer · AAOS Test Engineer |
+| **Figma UI Dev** | Figma frame → Jetpack Compose or XML views: tokens, reused components, all states, previews; phone and car rules | Yes | UX Reviewer · Compose Test Engineer |
+| **Compose Test Engineer** | Compose UI tests: one per Figma state, interactions → events, enabled/selected, accessibility checks (API 34+), font scale, RTL, dark theme, screenshot tests if set up; runs on JVM (Robolectric) and on the board; no sleeps, no weak assertions | Yes | Figma UI Dev · AAOS Code Reviewer |
 | **UX Reviewer** | Implementation vs Figma: fidelity score, missing states, tokens, accessibility, automotive UX | No | Figma UI Dev |
-| **Figma Delivery** | End to end: read Figma → screen spec → implement (via Figma UI Dev) → build → `adb connect` + install → test on the board → evidence report | Yes | UX Reviewer |
+| **Figma Delivery** | End to end: read Figma → screen spec → implement (via Figma UI Dev) → build → `adb connect` + install → test on the board → evidence report | Yes | Compose Test Engineer · UX Reviewer |
 
 **Figma connection.** Token Guard registers the official Figma MCP server (`figma`) for you — no `mcp.json` needed. On first use VS Code asks you to sign in to Figma.
 `tokenGuard.figma.mcpServer`: `remote` (default, `https://mcp.figma.com/mcp`, needs a frame link with `node-id`) · `desktop` (Figma desktop app, Dev Mode MCP server, can use the current selection) · `off` (if you already configured Figma in `mcp.json`).
@@ -139,7 +140,7 @@ Evidence goes to `evidence/<timestamp>_<name>/`: one screenshot per check, warni
 | `#uiDump` | Raw uiautomator XML / screenshots | Compact screen list: text, id, center, size in dp, ⚠ touch targets < 48 dp (phone) / 76 dp (car) |
 | `#evidence` | Collecting screenshots manually | `start` → `capture` (screenshot + pass/fail + note + logs) → `finish` (`report.md`, `report.html`) |
 
-Skills: **`/android-log-triage`** (crash/ANR root cause), **`/build-error-fix`** (Gradle, Soong, CMake, tests), **`/figma-to-compose`** (design → Compose, token-lean), **`/design-tokens-sync`** (Figma variables → theme), **`/ui-accessibility-check`** (touch targets, contrast, labels, font scale, RTL, rotary), **`/device-test-evidence`** (install, test on the board, evidence report).
+Skills: **`/android-log-triage`** (crash/ANR root cause), **`/build-error-fix`** (Gradle, Soong, CMake, tests), **`/figma-to-compose`** (design → Compose, token-lean), **`/design-tokens-sync`** (Figma variables → theme), **`/ui-accessibility-check`** (touch targets, contrast, labels, font scale, RTL, rotary), **`/device-test-evidence`** (install, test on the board, evidence report), **`/compose-ui-testing`** (Compose test patterns and flaky-test rules).
 
 Run **Token Guard: Customize Lean Agent** to copy the Lean agent into `.github/agents/` and change its tools with **Configure Tools…**
 
