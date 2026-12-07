@@ -8,7 +8,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-![version](https://img.shields.io/badge/version-0.9.0-2563eb)
+![version](https://img.shields.io/badge/version-0.9.1-2563eb)
 ![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A5%201.96-007ACC?logo=visualstudiocode&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
@@ -59,8 +59,8 @@ Coding agents burn most of their tokens on things the model does not need: raw l
 
 ## Install
 
-1. Download [`release/token-guard-0.9.0.vsix`](release/token-guard-0.9.0.vsix).
-2. VS Code → **Extensions** → `…` → **Install from VSIX…** (or `code --install-extension token-guard-0.9.0.vsix`).
+1. Download [`release/token-guard-0.9.1.vsix`](release/token-guard-0.9.1.vsix).
+2. VS Code → **Extensions** → `…` → **Install from VSIX…** (or `code --install-extension token-guard-0.9.1.vsix`).
 3. Sign in to GitHub Copilot, or add your own model with **Chat: Manage Language Models** (BYOK).
 
 Requirements: VS Code 1.96 or later (custom agents and skills need a recent VS Code). Works on Windows, macOS and Linux.
@@ -135,8 +135,8 @@ Evidence goes to `evidence/<timestamp>_<name>/`: one screenshot per check, warni
 | `#readSymbol` | Reading a whole file | One function, method or class with line numbers (Kotlin, Java, C/C++, Python, TS, …) |
 | `#runTrimmed` | Running a build in the terminal | Exit code + only the errors; asks for confirmation before running |
 | `#designTokens` | Writing theme files by hand | Figma variables → `FigmaColors.kt` / `FigmaDimens.kt` / `FigmaTypography.kt` or `figma_colors.xml` / `figma_dimens.xml` |
-| `#device` | Typing adb commands | `connect`, `info`, `launch`, `tap` (by id / text / description), `text`, `key`, `swipe`, `back`, `wait`, read-only `shell` |
-| `#installApk` | `adb install` by hand | Newest APK of the module, `-r -t -g`, `--user current` (AAOS user 10+) (asks for confirmation) |
+| `#device` | Typing adb commands | `connect`, `info`, `launch`, `tap` (by id / text / description), `text`, `key`, `swipe`, `back`, `wait`, read-only `shell`, `instrument` (run instrumented tests as the current user) |
+| `#installApk` | `adb install` by hand | Newest app APK (or androidTest APK with `test: true`), `-r -t -g --user current` (AAOS user 10+), asks for confirmation |
 | `#uiDump` | Raw uiautomator XML / screenshots | Compact screen list: text, id, center, size in dp, ⚠ touch targets < 76 dp |
 | `#evidence` | Collecting screenshots manually | `start` → `capture` (screenshot + pass/fail + note + logs) → `finish` (`report.md`, `report.html`) |
 

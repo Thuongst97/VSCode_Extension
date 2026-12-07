@@ -45,8 +45,18 @@ Test the **stateless screen composable** with fake states; test ViewModel logic 
 
 ## 5. Run
 - JVM (fast, every change): `runTrimmed` `./gradlew :<module>:testDebugUnitTest --tests '*<Screen>*'` (Robolectric + `createComposeRule()`).
-- Head unit / board (real rendering, a11y checks): `runTrimmed` `ANDROID_SERIAL=<serial> ./gradlew :<module>:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<fqcn>`; connect first with `device connect`. On failure, `trimLog` the test report and capture the device screen with `evidence capture` (`withLog: true`).
+- Head unit / board (real rendering, a11y checks): follow **Device access** below. On failure, `trimLog` the test report and capture the screen with `evidence capture` (`withLog: true`).
 - A failing test because of a product bug: keep the test, mark it clearly, hand off "Fix the UI code". Never weaken an assertion to make it pass.
+
+## Device access — head unit / board over adb
+Preconditions (check, don't assume): `adb` is installed (`tokenGuard.adb.path` if not on PATH) and the board is reachable over USB, or over the network after `adb tcpip 5555` once via USB / "ADB over network" in developer options. Take the address from the request, `tokenGuard.device.serial` or the last evidence report; ask only if none exists.
+1. `device` `connect` (host `ip[:port]`) → confirm model, Android version and that it **is** an automotive build.
+2. Build app + tests: `runTrimmed` `./gradlew :<module>:assembleDebug :<module>:assembleDebugAndroidTest`.
+3. Install both for the current user (AAOS runs apps as user 10+): `installApk` (`module`) and `installApk` (`module`, `test: true`).
+4. Run: `device` `instrument` (`testPackage`, optional `testClass`) → pass/fail counts and failing tests.
+   Alternative: `runTrimmed` `ANDROID_SERIAL=<serial> ./gradlew :<module>:connectedDebugAndroidTest`; if it fails with user/instrumentation errors on AAOS, use steps 3–4. Platform tests: `atest <Test> -s <serial>`.
+5. Evidence when asked or on failures: `evidence start` → `evidence capture` (`result`, `note`, `withLog: true` on failures) → `evidence finish` (`report.html`).
+Installs and instrumented runs ask the user for confirmation. Never uninstall apps, clear data, reboot or change device settings unless the user asked.
 
 ## Final reply (≤ 8 lines, user's language)
 Tests added (file → count), states/cases covered vs Figma, results (JVM and device: passed/failed), bugs found, gaps left (e.g. no screenshot testing set up).

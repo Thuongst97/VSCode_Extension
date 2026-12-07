@@ -3,7 +3,7 @@
   "displayName": "Token Guard",
   "description": "@lean chat participant that compresses context before it reaches Copilot (log filtering, history masking, helper model) to save tokens",
   "icon": "media/icon-128.png",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "local",
   "license": "MIT",
   "repository": {
@@ -530,7 +530,7 @@
         "canBeReferencedInPrompt": true,
         "icon": "$(device-mobile)",
         "userDescription": "Connect to the head unit / board over adb, launch the app and drive the UI (tap, type, rotary keys, swipe).",
-        "modelDescription": "Control an Android Automotive head unit / board through adb. Actions: connect (host ip[:port], selects it for later calls), info (model, Android version, automotive, displays, current user), launch (package [+ activity]), stop (package), tap (by id/text/desc/index from uiDump, or x,y), text (type text into the focused field), key (KEYCODE_*), swipe (x,y,x2,y2), back, home, wait (ms), shell (read-only diagnostics, asks for confirmation). Use display for multi-display head units.",
+        "modelDescription": "Control an Android Automotive head unit / board through adb. Actions: connect (host ip[:port], selects it for later calls), info (model, Android version, automotive, displays, current user), launch (package [+ activity]), stop (package), tap (by id/text/desc/index from uiDump, or x,y), text (type text into the focused field), key (KEYCODE_*), swipe (x,y,x2,y2), back, home, wait (ms), shell (read-only diagnostics, asks for confirmation), instrument (run instrumented tests already installed on the head unit as the current user: am instrument -w --user current; returns pass/fail counts and failing tests; asks for confirmation). Use display for multi-display head units.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -548,7 +548,8 @@
                 "back",
                 "home",
                 "wait",
-                "shell"
+                "shell",
+                "instrument"
               ]
             },
             "host": {
@@ -607,6 +608,18 @@
             "display": {
               "type": "number",
               "description": "Display id (multi-display)."
+            },
+            "testPackage": {
+              "type": "string",
+              "description": "For instrument: test APK package, e.g. com.acme.hvac.test."
+            },
+            "testClass": {
+              "type": "string",
+              "description": "For instrument: optional class or class#method."
+            },
+            "runner": {
+              "type": "string",
+              "description": "For instrument: runner, default androidx.test.runner.AndroidJUnitRunner."
             }
           },
           "required": [
@@ -626,7 +639,7 @@
         "canBeReferencedInPrompt": true,
         "icon": "$(cloud-download)",
         "userDescription": "Install the built APK on the connected device (asks for confirmation).",
-        "modelDescription": "Install an APK on the connected Android Automotive head unit / board with adb install -r -t -g --user current. Without apkPath it picks the newest APK in <module>/build/outputs/apk. Build first with runTrimmed.",
+        "modelDescription": "Install an APK on the connected Android Automotive head unit / board with adb install -r -t -g --user current. Without apkPath it picks the newest APK in <module>/build/outputs/apk. Build first with runTrimmed. Set test=true to install the androidTest APK (for device instrument).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -640,6 +653,10 @@
             "grantPermissions": {
               "type": "boolean",
               "description": "Grant runtime permissions (-g). Default true."
+            },
+            "test": {
+              "type": "boolean",
+              "description": "Install the androidTest (instrumentation) APK instead of the app APK. Build it with assembleDebugAndroidTest."
             }
           }
         },

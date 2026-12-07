@@ -8,7 +8,7 @@
 
 [English](README.md) · **Tiếng Việt**
 
-![version](https://img.shields.io/badge/version-0.9.0-2563eb)
+![version](https://img.shields.io/badge/version-0.9.1-2563eb)
 ![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A5%201.96-007ACC?logo=visualstudiocode&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
@@ -59,8 +59,8 @@ Coding agent tốn phần lớn token vào những thứ model không cần: log
 
 ## Cài đặt
 
-1. Tải [`release/token-guard-0.9.0.vsix`](release/token-guard-0.9.0.vsix).
-2. VS Code → **Extensions** → `…` → **Install from VSIX…** (hoặc `code --install-extension token-guard-0.9.0.vsix`).
+1. Tải [`release/token-guard-0.9.1.vsix`](release/token-guard-0.9.1.vsix).
+2. VS Code → **Extensions** → `…` → **Install from VSIX…** (hoặc `code --install-extension token-guard-0.9.1.vsix`).
 3. Đăng nhập GitHub Copilot, hoặc tự thêm model bằng **Chat: Manage Language Models** (BYOK).
 
 Yêu cầu: VS Code 1.96 trở lên (custom agent và skill cần bản VS Code mới). Chạy trên Windows, macOS và Linux.
@@ -135,8 +135,8 @@ Evidence lưu ở `evidence/<thời-gian>_<tên>/`: mỗi bước kiểm tra m�
 | `#readSymbol` | Đọc cả file | Đúng một hàm, method hoặc class kèm số dòng (Kotlin, Java, C/C++, Python, TS, …) |
 | `#runTrimmed` | Chạy build trong terminal | Exit code + chỉ phần lỗi; hỏi xác nhận trước khi chạy |
 | `#designTokens` | Tự viết file theme | Biến Figma → `FigmaColors.kt` / `FigmaDimens.kt` / `FigmaTypography.kt` hoặc `figma_colors.xml` / `figma_dimens.xml` |
-| `#device` | Gõ lệnh adb | `connect`, `info`, `launch`, `tap` (theo id / text / mô tả), `text`, `key`, `swipe`, `back`, `wait`, `shell` chỉ đọc |
-| `#installApk` | Tự `adb install` | APK mới nhất của module, `-r -t -g`, `--user current` (user 10+ của AAOS) (hỏi xác nhận) |
+| `#device` | Gõ lệnh adb | `connect`, `info`, `launch`, `tap` (theo id / text / mô tả), `text`, `key`, `swipe`, `back`, `wait`, `shell` chỉ đọc, `instrument` (chạy instrumented test dưới user hiện tại) |
+| `#installApk` | Tự `adb install` | APK app mới nhất (hoặc APK androidTest với `test: true`), `-r -t -g --user current` (user 10+ của AAOS), hỏi xác nhận |
 | `#uiDump` | XML uiautomator thô / ảnh chụp | Danh sách màn hình gọn: text, id, tâm, kích thước dp, ⚠ touch target < 76 dp |
 | `#evidence` | Tự chụp và gom ảnh | `start` → `capture` (ảnh + pass/fail + ghi chú + log) → `finish` (`report.md`, `report.html`) |
 

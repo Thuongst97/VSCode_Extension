@@ -217,7 +217,8 @@ function imagePart(file: string): any | undefined {
 }
 
 interface DeviceInput {
-  action: 'connect' | 'info' | 'launch' | 'stop' | 'tap' | 'text' | 'key' | 'swipe' | 'back' | 'home' | 'wait' | 'shell';
+  action: 'connect' | 'info' | 'launch' | 'stop' | 'tap' | 'text' | 'key' | 'swipe' | 'back' | 'home' | 'wait' | 'shell' | 'instrument';
+  testPackage?: string; runner?: string; testClass?: string;
   host?: string; package?: string; activity?: string;
   x?: number; y?: number; x2?: number; y2?: number; durationMs?: number;
   text?: string; id?: string; desc?: string; index?: number; key?: string; ms?: number; command?: string; display?: number;
@@ -286,6 +287,13 @@ export class DeviceTool implements vscode.LanguageModelTool<DeviceInput> {
       case 'back': await sh('input keyevent KEYCODE_BACK'); return text('back');
       case 'home': await sh('input keyevent KEYCODE_HOME'); return text('home');
       case 'wait': await new Promise((r) => setTimeout(r, Math.min(i.ms ?? 1000, 30000))); return text(`waited ${i.ms ?? 1000}ms`);
+      case 'instrument': {
+        if (!i.testPackage) { throw new Error('testPackage is required (e.g. com.acme.hvac.test)'); }
+        const cls = i.testClass ? ` -e class ${i.testClass}` : '';
+        const runner = i.runner ?? 'androidx.test.runner.AndroidJUnitRunner';
+        const r = await sh(`am instrument -w --user current${cls} ${i.testPackage}/${runner}`, 30 * 60 * 1000);
+        return text(summarizeInstrument(r.out));
+      }
       case 'shell': {
         const r = await sh(i.command ?? '');
         const lines = r.out.split('\n');
@@ -296,6 +304,10 @@ export class DeviceTool implements vscode.LanguageModelTool<DeviceInput> {
   }
   prepareInvocation(o: vscode.LanguageModelToolInvocationPrepareOptions<DeviceInput>) {
     const i = o.input;
+    if (i.action === 'instrument') {
+      return { invocationMessage: `Running instrumented tests ${i.testClass ?? i.testPackage} on ${serial() || 'the device'}`,
+        confirmationMessages: { title: 'Token Guard: run instrumented tests on the device?', message: new vscode.MarkdownString(`\`am instrument -w --user current ${i.testClass ? `-e class ${i.testClass} ` : ''}${i.testPackage}/${i.runner ?? 'androidx.test.runner.AndroidJUnitRunner'}\``) } };
+    }
     const msg = i.action === 'connect' ? `adb connect ${i.host ?? ''}` : i.action === 'shell' ? `adb shell ${i.command}` : `device: ${i.action} ${i.text ?? i.id ?? i.package ?? ''}`;
     return i.action === 'shell'
       ? { invocationMessage: msg, confirmationMessages: { title: 'Token Guard: run on device?', message: new vscode.MarkdownString(`\`\`\`sh\nadb shell ${i.command}\n\`\`\``) } }
@@ -303,16 +315,33 @@ export class DeviceTool implements vscode.LanguageModelTool<DeviceInput> {
   }
 }
 
-interface InstallInput { apkPath?: string; module?: string; grantPermissions?: boolean }
+/** Compact summary of `am instrument -w` output: counts + failing tests with the first stack lines. */
+export function summarizeInstrument(out: string): string {
+  const lines = out.split(/\r?\n/);
+  const ok = out.match(/OK \((\d+) tests?\)/);
+  const run = out.match(/Tests run: (\d+),\s+Failures: (\d+)/);
+  const crash = /INSTRUMENTATION_RESULT: shortMsg=|Process crashed|INSTRUMENTATION_FAILED|Unable to find instrumentation/i.test(out);
+  const fails: string[] = [];
+  for (let k = 0; k < lines.length; k++) {
+    if (/^\d+\) \S+\(/.test(lines[k])) {
+      fails.push([lines[k], ...lines.slice(k + 1, k + 6).filter((l) => l.trim() && !/FAILURES!!!/.test(l) && !/^\s+at (org\.junit|androidx\.test|java\.lang\.reflect|android\.app\.Instrumentation)/.test(l))].join('\n'));
+    }
+  }
+  const head = ok ? `PASS — ${ok[1]} tests` : run ? `FAIL — ${run[1]} run, ${run[2]} failed` : crash ? 'ERROR — instrumentation did not run or crashed' : 'UNKNOWN result';
+  const tail = crash || (!ok && !run) ? `\n${lines.filter((l) => /INSTRUMENTATION_(RESULT|FAILED|CODE)|shortMsg|longMsg|Error|Exception/i.test(l)).slice(0, 12).join('\n')}` : '';
+  return `${head}${fails.length ? `\n\n${fails.slice(0, 10).join('\n\n')}` : ''}${tail}`;
+}
 
-export function findApk(root: string, module = 'app'): string | undefined {
+interface InstallInput { apkPath?: string; module?: string; grantPermissions?: boolean; test?: boolean }
+
+export function findApk(root: string, module = 'app', test = false): string | undefined {
   const dir = path.join(root, module, 'build', 'outputs', 'apk');
   if (!fs.existsSync(dir)) { return undefined; }
   const found: { f: string; t: number }[] = [];
   const walk = (d: string) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      if (e.isDirectory()) { walk(p); } else if (e.name.endsWith('.apk') && !/androidTest/i.test(p)) { found.push({ f: p, t: fs.statSync(p).mtimeMs }); }
+      if (e.isDirectory()) { walk(p); } else if (e.name.endsWith('.apk') && /androidTest/i.test(p) === test) { found.push({ f: p, t: fs.statSync(p).mtimeMs }); }
     }
   };
   walk(dir);
@@ -322,9 +351,9 @@ export function findApk(root: string, module = 'app'): string | undefined {
 export class InstallApkTool implements vscode.LanguageModelTool<InstallInput> {
   async invoke(o: vscode.LanguageModelToolInvocationOptions<InstallInput>): Promise<vscode.LanguageModelToolResult> {
     const root = wsRoot();
-    const apk = o.input.apkPath ? path.resolve(root, o.input.apkPath) : findApk(root, o.input.module);
+    const apk = o.input.apkPath ? path.resolve(root, o.input.apkPath) : findApk(root, o.input.module, o.input.test);
     if (!apk || !fs.existsSync(apk)) {
-      return text(`No APK found${o.input.module ? ` for module ${o.input.module}` : ''}. Build first (e.g. ./gradlew :app:assembleDebug) or pass apkPath.`);
+      return text(`No ${o.input.test ? 'androidTest ' : ''}APK found${o.input.module ? ` for module ${o.input.module}` : ''}. Build first (e.g. ./gradlew :app:${o.input.test ? 'assembleDebugAndroidTest' : 'assembleDebug'}) or pass apkPath.`);
     }
     const info = await deviceInfo();
     const args = ['install', '-r', '-t'];

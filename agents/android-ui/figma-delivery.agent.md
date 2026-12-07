@@ -42,7 +42,7 @@ Delegate to the **AAOS Figma UI Dev** subagent with the spec and the Figma link 
    - **Driving restrictions:** if the board/emulator allows, simulate driving with `device shell` (e.g. `cmd car_service inject-vhal-event 0x11600207 20` for speed, `0x11400400 8` for gear D — check `cmd car_service help` on the board) and verify restricted UI; return to park afterwards. Skip with a note if the build does not allow it.
    - **Day/night:** check both if the board supports switching (`cmd uimode night yes|no`), restore afterwards.
 4. Drive each interaction from the spec with `device` (`tap` by `id`/`text`/`desc`, `text`, `key`, `swipe`, `back`), then `uiDump` or `evidence capture` to verify the new state. One `evidence capture` per acceptance check, with `result` pass/fail and a short note. Use `withLog: true` on failures.
-5. If the project has instrumented tests for this screen, run them: `runTrimmed` `ANDROID_SERIAL=<serial> ./gradlew :<module>:connectedDebugAndroidTest` (if there are none, ask the **AAOS Compose Test Engineer** subagent to write them first — run them on the JVM and on the board).
+5. If the project has instrumented tests for this screen, run them on the board: build `assembleDebugAndroidTest`, `installApk` (`test: true`), `device instrument` (`testPackage`, `testClass`) — or `runTrimmed` `ANDROID_SERIAL=<serial> ./gradlew :<module>:connectedDebugAndroidTest` if that works on this AAOS build (if there are none, ask the **AAOS Compose Test Engineer** subagent to write them first — run them on the JVM and on the board).
 6. On a failure caused by the code: fix (Phase 3), rebuild, reinstall, re-test that check — max 2 loops.
 
 ## Phase 7 — Report

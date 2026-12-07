@@ -2,6 +2,11 @@
 
 All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.1] — 2026-12-07
+### Added
+- Device-access (adb) workflow in AAOS Test Engineer, AAOS Compose Test Engineer, AAOS Debugger, AAOS App Dev (smoke check) and AAOS Platform Dev: preconditions, `adb connect`, install app + androidTest APK for the current user, run tests, evidence.
+- `device` action `instrument` (am instrument --user current, compact pass/fail summary); `installApk` option `test` for the androidTest APK.
+
 ## [0.9.0] — 2026-12-07
 ### Changed
 - In-vehicle focus: UI agents, skills and instructions now target Android Automotive head units only (phone/tablet rules removed).
