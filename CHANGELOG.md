@@ -2,6 +2,14 @@
 
 All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.0] — 2026-12-07
+### Added
+- **Figma UI Dev** and **UX Reviewer** agents for Android UI (Compose / XML, phone and Android Automotive).
+- Official Figma MCP server registered automatically (`tokenGuard.figma.mcpServer`: remote / desktop / off).
+- `designTokens` tool: Figma variables → Compose theme files or XML resources.
+- Skills: `figma-to-compose`, `design-tokens-sync`, `ui-accessibility-check`.
+- Shared Android UI instructions; setting `tokenGuard.agents.androidUi`.
+
 ## [0.5.0] — 2026-12-07
 ### Added
 - Six built-in Android Automotive agents: AAOS Architect, AAOS App Dev (Kotlin), AAOS Platform Dev (Java), AAOS Test Engineer, AAOS Code Reviewer, AAOS Debugger — with handoff buttons.

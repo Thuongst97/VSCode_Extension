@@ -3,9 +3,13 @@
   "displayName": "Token Guard",
   "description": "@lean chat participant that compresses context before it reaches Copilot (log filtering, history masking, helper model) to save tokens",
   "icon": "media/icon-128.png",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "local",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Thuongst97/VSCode_Extension"
+  },
   "engines": {
     "vscode": "^1.96.0"
   },
@@ -264,6 +268,28 @@
           "default": true,
           "order": 0,
           "markdownDescription": "Show the Android Automotive agents (AAOS Architect, App Dev, Platform Dev, Test Engineer, Code Reviewer, Debugger) and apply the shared Kotlin/Java automotive instructions."
+        },
+        "tokenGuard.agents.androidUi": {
+          "type": "boolean",
+          "default": true,
+          "order": 0,
+          "markdownDescription": "Show the Android UI agents (Figma UI Dev, UX Reviewer) and apply the shared Android UI instructions."
+        },
+        "tokenGuard.figma.mcpServer": {
+          "type": "string",
+          "enum": [
+            "remote",
+            "desktop",
+            "off"
+          ],
+          "default": "remote",
+          "order": 0,
+          "enumDescriptions": [
+            "Figma remote MCP server (https://mcp.figma.com/mcp) — sign in with Figma when VS Code asks.",
+            "Figma desktop app MCP server (http://127.0.0.1:3845/mcp) — enable it in Figma Dev Mode; can use the current selection.",
+            "Do not register a Figma server (use your own mcp.json)."
+          ],
+          "markdownDescription": "Register the official Figma MCP server for the Figma agents. Turn `off` if you already configured Figma in `mcp.json` (avoids duplicate tools)."
         }
       }
     },
@@ -294,6 +320,14 @@
       {
         "path": "./agents/automotive/aaos-debugger.agent.md",
         "when": "config.tokenGuard.agents.automotive"
+      },
+      {
+        "path": "./agents/android-ui/figma-ui-dev.agent.md",
+        "when": "config.tokenGuard.agents.androidUi"
+      },
+      {
+        "path": "./agents/android-ui/ux-reviewer.agent.md",
+        "when": "config.tokenGuard.agents.androidUi"
       }
     ],
     "chatSkills": [
@@ -302,6 +336,15 @@
       },
       {
         "path": "./skills/build-error-fix/SKILL.md"
+      },
+      {
+        "path": "./skills/figma-to-compose/SKILL.md"
+      },
+      {
+        "path": "./skills/design-tokens-sync/SKILL.md"
+      },
+      {
+        "path": "./skills/ui-accessibility-check/SKILL.md"
       }
     ],
     "languageModelTools": [
@@ -397,12 +440,67 @@
           "build",
           "token-saving"
         ]
+      },
+      {
+        "name": "tokenGuard_designTokens",
+        "toolReferenceName": "designTokens",
+        "displayName": "Token Guard: Design Tokens",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(symbol-color)",
+        "userDescription": "Convert Figma variables (get_variable_defs) into Compose theme files or Android XML resources.",
+        "modelDescription": "Convert the JSON returned by the Figma MCP tool get_variable_defs (variable/style name → value: hex/rgba colors, numbers, Font(...) styles) into Android code: Jetpack Compose files (FigmaColors.kt, FigmaDimens.kt, FigmaTypography.kt) or XML resources (figma_colors.xml, figma_dimens.xml). Deterministic and cheap: use this instead of writing token files yourself. Give outputDir to write the files (user confirms) and get a short summary back; omit it to get the code as text.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "variables": {
+              "description": "JSON object (or JSON string) from get_variable_defs, e.g. {\"Color/Primary\": \"#1E88E5\", \"Spacing/md\": \"16\", \"Body/Large\": \"Font(family: \\\"Roboto\\\", size: 16, weight: 400, lineHeight: 24)\"}."
+            },
+            "target": {
+              "type": "string",
+              "enum": [
+                "compose",
+                "xml"
+              ],
+              "description": "compose (default) or xml."
+            },
+            "packageName": {
+              "type": "string",
+              "description": "Kotlin package for Compose files, e.g. com.acme.app.ui.theme."
+            },
+            "outputDir": {
+              "type": "string",
+              "description": "Folder to write into: for compose the java/kotlin source root (package folders are added), for xml the folder that contains res/. Omit to only return the code."
+            },
+            "prefix": {
+              "type": "string",
+              "description": "Optional name prefix, e.g. 'Car' → carColorPrimary."
+            }
+          },
+          "required": [
+            "variables"
+          ]
+        },
+        "tags": [
+          "figma",
+          "design-tokens",
+          "android"
+        ]
       }
     ],
     "chatInstructions": [
       {
         "path": "./instructions/aaos-kotlin-java.instructions.md",
         "when": "config.tokenGuard.agents.automotive"
+      },
+      {
+        "path": "./instructions/android-ui.instructions.md",
+        "when": "config.tokenGuard.agents.androidUi"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "tokenGuard.figma",
+        "label": "Figma (Token Guard)"
       }
     ]
   },

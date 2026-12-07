@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import { isLogLine, trimLog, LogKind } from './logTrimmer';
+import { parseTokens, generate, TokenTarget } from './designTokens';
 
 /**
  * Language model tools for Copilot agent mode (and the "Lean" custom agent).
@@ -213,10 +214,47 @@ export class RunTrimmedTool implements vscode.LanguageModelTool<RunInput> {
   }
 }
 
+// ---------------------------------------------------------------- designTokens
+interface DesignTokensInput { variables: unknown; target?: TokenTarget; packageName?: string; outputDir?: string; prefix?: string }
+
+export class DesignTokensTool implements vscode.LanguageModelTool<DesignTokensInput> {
+  async invoke(opts: vscode.LanguageModelToolInvocationOptions<DesignTokensInput>): Promise<vscode.LanguageModelToolResult> {
+    const { variables, target = 'compose', packageName, outputDir, prefix } = opts.input;
+    const tokens = parseTokens(variables);
+    const files = generate(tokens, target, packageName, prefix);
+    const summary = `${tokens.colors.length} colors, ${tokens.dimens.length} dimensions, ${tokens.fonts.length} text styles` +
+      (tokens.skipped.length ? `; skipped ${tokens.skipped.length} (${tokens.skipped.slice(0, 5).join('; ')}${tokens.skipped.length > 5 ? '; …' : ''})` : '');
+    if (!files.length) {
+      return text(`No usable tokens found (${summary}). Pass the JSON object returned by Figma get_variable_defs.`);
+    }
+    if (outputDir) {
+      const base = resolvePath(outputDir);
+      for (const f of files) {
+        const uri = vscode.Uri.joinPath(base, f.path);
+        await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..'));
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(f.content, 'utf8'));
+      }
+      const names = files.map((f) => `${outputDir.replace(/\/$/, '')}/${f.path}`);
+      return text(`Wrote ${files.length} file(s): ${names.join(', ')}\n${summary}.\nUse these names in UI code instead of hard-coded values. Example: ${files[0].content.split('\n').find((l) => /val |<color|<dimen/.test(l))?.trim() ?? ''}`);
+    }
+    return text(`${summary}\n\n` + files.map((f) => `// ${f.path}\n${f.content}`).join('\n'));
+  }
+  prepareInvocation(opts: vscode.LanguageModelToolInvocationPrepareOptions<DesignTokensInput>) {
+    const where = opts.input.outputDir;
+    return where
+      ? {
+          invocationMessage: `Generating ${opts.input.target ?? 'compose'} design tokens in ${where}`,
+          confirmationMessages: { title: 'Token Guard: write design token files?', message: new vscode.MarkdownString(`Write generated theme files under \`${where}\` (existing generated files are overwritten).`) },
+        }
+      : { invocationMessage: 'Converting Figma variables to Android tokens' };
+  }
+}
+
 export function registerTools(deps: ToolDeps): vscode.Disposable[] {
   return [
     vscode.lm.registerTool('tokenGuard_trimLog', new TrimLogTool(deps)),
     vscode.lm.registerTool('tokenGuard_readSymbol', new ReadSymbolTool(deps)),
     vscode.lm.registerTool('tokenGuard_runTrimmed', new RunTrimmedTool(deps)),
+    vscode.lm.registerTool('tokenGuard_designTokens', new DesignTokensTool()),
   ];
 }
