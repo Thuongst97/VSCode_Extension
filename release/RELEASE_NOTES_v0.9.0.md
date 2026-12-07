@@ -1,15 +1,16 @@
-## Token Guard v0.8.0
+## Token Guard v0.9.0
 
 VS Code chat participant `@lean` that cuts Copilot token usage while keeping quality.
 
 ### Install
-Download `token-guard-0.8.0.vsix` → VS Code `Extensions` → `…` → `Install from VSIX…`
-(or `code --install-extension token-guard-0.8.0.vsix`).
+Download `token-guard-0.9.0.vsix` → VS Code `Extensions` → `…` → `Install from VSIX…`
+(or `code --install-extension token-guard-0.9.0.vsix`).
 
 ### What's new
-- **Compose Test Engineer** agent and `/compose-ui-testing` skill: Compose UI tests for every Figma state, interactions, accessibility, font scale, RTL, dark theme; JVM + board runs; strict no-flaky rules.
-- **Figma Delivery** agent: Figma → code → build → `adb connect` + install on the board → UI test on the device → screenshot evidence report (`report.html`). New tools `#device`, `#installApk`, `#uiDump`, `#evidence`; skill `/device-test-evidence`.
-- **Figma → Android UI**: Figma UI Dev and UX Reviewer agents, official Figma MCP server registered automatically, `#designTokens` tool (Figma variables → Compose / XML), skills `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`.
+- **In-vehicle only**: all UI agents and skills now target Android Automotive head units (76 dp targets, rotary, driving restrictions, day/night, car resolution); agents renamed with the AAOS prefix.
+- **AAOS Compose Test Engineer** agent and `/compose-ui-testing` skill: Compose UI tests for every Figma state, interactions, accessibility, font scale, RTL, dark theme; JVM + board runs; strict no-flaky rules.
+- **AAOS Figma Delivery** agent: Figma → code → build → `adb connect` + install on the board → UI test on the device → screenshot evidence report (`report.html`). New tools `#device`, `#installApk`, `#uiDump`, `#evidence`; skill `/device-test-evidence`.
+- **Figma → Android UI**: AAOS Figma UI Dev and AAOS UX Reviewer agents, official Figma MCP server registered automatically, `#designTokens` tool (Figma variables → Compose / XML), skills `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`.
 - **Android Automotive agents** built in: AAOS Architect, AAOS App Dev (Kotlin), AAOS Platform Dev (Java / CarService / AIDL), AAOS Test Engineer, AAOS Code Reviewer, AAOS Debugger — with handoff buttons (Plan → Implement → Tests → Review → Fix) and shared Kotlin/Java automotive instructions. Turn off with `tokenGuard.agents.automotive`.
 - **Lean custom agent** in the Copilot Chat agents dropdown: limited tool set (`read`, `search`, `edit`, `todo` + Token Guard tools) and token-saving instructions.
 - **Agent-mode tools**: `#trimLog` (trim logcat/tombstone/Gradle/Soong/JUnit logs), `#readSymbol` (read one function or class), `#runTrimmed` (run build/test, return only errors; asks for confirmation). Full output is always saved to a file.

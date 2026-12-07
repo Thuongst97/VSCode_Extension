@@ -1,17 +1,19 @@
 ---
 name: ui-accessibility-check
-description: Check an Android screen (Compose or XML) for accessibility and in-car usability — touch targets, contrast, content descriptions, font scale, RTL, focus/rotary order. Use before merging UI changes or when a reviewer asks for an a11y pass.
+description: Check an Android Automotive in-vehicle screen (Compose or XML) for Design-for-Driving and accessibility — 76 dp touch targets, glanceable text, rotary focus, driving restrictions, day/night contrast, labels, font scale, RTL. Use before merging in-vehicle UI changes.
 argument-hint: Screen, composable or layout file to check
 ---
-# UI accessibility check
+# In-vehicle UI accessibility check (Android Automotive)
 
-For each interactive element in the screen:
-- **Touch target:** ≥ 48 × 48 dp (phone) / ≥ 76 × 76 dp (Android Automotive). Compose: `Modifier.minimumInteractiveComponentSize()` or explicit `sizeIn(minWidth, minHeight)`.
-- **Label:** `contentDescription` (or `semantics { contentDescription = … }`) for icon-only buttons; decorative images use `null`.
-- **Contrast:** text ≥ 4.5:1, large text and icons ≥ 3:1, in both day and night themes — compute from the token values.
-- **Font scale:** no fixed `height` on text containers; text can wrap or ellipsize; check at 200 %.
-- **RTL:** `start`/`end` instead of `left`/`right`; mirrored directional icons (`autoMirrored`).
-- **Focus & rotary:** logical focus order, visible focus indication, every action reachable without touch; no nested touch targets.
-- **Driving (AAOS):** restricted content hidden while `CarUxRestrictions` require it.
+For each interactive element and text on the screen:
+- **Touch target ≥ 76 × 76 dp**, content centered, targets not overlapping. Compose: explicit `sizeIn(minWidth = 76.dp, minHeight = 76.dp)`.
+- **Icons** 44 / 36 / 24 dp (primary / secondary / tertiary).
+- **Glanceable text:** primary ≈ 32 dp, secondary ≈ 24 dp, a few words, no dense paragraphs.
+- **Rotary / D-pad:** focusable, visible focus state, logical order, focus areas/groups, everything at the same elevation, no traps.
+- **Driving restrictions:** with `CarUxRestrictions` active — no keyboard, no video, limited list items and string length, no setup/settings flows.
+- **Contrast** ≥ 4.5:1 text, ≥ 3:1 icons — in **both day and night** themes (compute from token values).
+- **Labels:** `contentDescription` for icon-only actions; `null` for decorative images.
+- **Font scale & RTL:** no fixed text heights; `start`/`end`; `autoMirrored` directional icons.
+- **Insets:** content not under OEM system bars or cutouts.
 
-Output a table: element · issue · rule · fix. Add tests where cheap: Compose `assertHeightIsAtLeast`, `assertHasClickAction`, `onNodeWithContentDescription`.
+Output a table: element · issue · rule · fix. Add cheap tests: `assertHeightIsAtLeast(76.dp)`, `assertHasClickAction`, `onNodeWithContentDescription`, focus order with `performKeyInput { pressKey(Key.DirectionDown) }`.

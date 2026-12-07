@@ -2,6 +2,13 @@
 
 All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.0] — 2026-12-07
+### Changed
+- In-vehicle focus: UI agents, skills and instructions now target Android Automotive head units only (phone/tablet rules removed).
+- Renamed to **AAOS Figma UI Dev**, **AAOS UX Reviewer**, **AAOS Compose Test Engineer**, **AAOS Figma Delivery**.
+- New in-vehicle checks: driving restrictions (CarUxRestrictions), rotary/D-pad focus order, day/night, car-resolution previews and screenshots, insets, multi-display.
+- `uiDump` always flags touch targets under 76 dp and warns on non-automotive builds; `installApk` always installs for the current user.
+
 ## [0.8.0] — 2026-12-07
 ### Added
 - **Compose Test Engineer** agent: Compose UI tests for every Figma state, interactions, accessibility checks, font scale / RTL / dark theme, optional screenshot tests; runs on the JVM and on the board.

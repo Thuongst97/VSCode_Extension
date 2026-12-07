@@ -3,7 +3,7 @@
   "displayName": "Token Guard",
   "description": "@lean chat participant that compresses context before it reaches Copilot (log filtering, history masking, helper model) to save tokens",
   "icon": "media/icon-128.png",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "local",
   "license": "MIT",
   "repository": {
@@ -278,7 +278,7 @@
           "type": "boolean",
           "default": true,
           "order": 0,
-          "markdownDescription": "Show the Android UI agents (Figma UI Dev, UX Reviewer) and apply the shared Android UI instructions."
+          "markdownDescription": "Show the in-vehicle UI agents (AAOS Figma UI Dev, AAOS UX Reviewer, AAOS Compose Test Engineer, AAOS Figma Delivery) and apply the shared in-vehicle UI instructions."
         },
         "tokenGuard.figma.mcpServer": {
           "type": "string",
@@ -529,8 +529,8 @@
         "displayName": "Token Guard: Device (adb)",
         "canBeReferencedInPrompt": true,
         "icon": "$(device-mobile)",
-        "userDescription": "Connect to a board over adb, launch the app and drive the UI (tap, type, keys, swipe).",
-        "modelDescription": "Control an Android device/board through adb. Actions: connect (host ip[:port], selects it for later calls), info (model, Android version, automotive, displays, current user), launch (package [+ activity]), stop (package), tap (by id/text/desc/index from uiDump, or x,y), text (type text into the focused field), key (KEYCODE_*), swipe (x,y,x2,y2), back, home, wait (ms), shell (read-only diagnostics, asks for confirmation). Use display for multi-display head units.",
+        "userDescription": "Connect to the head unit / board over adb, launch the app and drive the UI (tap, type, rotary keys, swipe).",
+        "modelDescription": "Control an Android Automotive head unit / board through adb. Actions: connect (host ip[:port], selects it for later calls), info (model, Android version, automotive, displays, current user), launch (package [+ activity]), stop (package), tap (by id/text/desc/index from uiDump, or x,y), text (type text into the focused field), key (KEYCODE_*), swipe (x,y,x2,y2), back, home, wait (ms), shell (read-only diagnostics, asks for confirmation). Use display for multi-display head units.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -626,7 +626,7 @@
         "canBeReferencedInPrompt": true,
         "icon": "$(cloud-download)",
         "userDescription": "Install the built APK on the connected device (asks for confirmation).",
-        "modelDescription": "Install an APK on the connected device with adb install -r -t -g (and --user current on Android Automotive). Without apkPath it picks the newest APK in <module>/build/outputs/apk. Build first with runTrimmed.",
+        "modelDescription": "Install an APK on the connected Android Automotive head unit / board with adb install -r -t -g --user current. Without apkPath it picks the newest APK in <module>/build/outputs/apk. Build first with runTrimmed.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -656,7 +656,7 @@
         "canBeReferencedInPrompt": true,
         "icon": "$(list-tree)",
         "userDescription": "Read what is on the device screen as a compact list.",
-        "modelDescription": "Dump the current device screen (uiautomator) as a compact list: index, class, text, content description, resource id/test tag, clickable/disabled, center coordinates, size in dp, and ⚠ flags for touch targets smaller than 48dp (phone) or 76dp (automotive). Use package to keep only the app's nodes. Much cheaper than screenshots for checking texts, states and ids.",
+        "modelDescription": "Dump the current head-unit screen (uiautomator) as a compact list: index, class, text, content description, resource id/test tag, clickable/disabled, center coordinates, size in dp, and ⚠ flags for touch targets smaller than 76dp (Android for Cars minimum). Use package to keep only the app's nodes and display for multi-display head units. Much cheaper than screenshots for checking texts, states and ids.",
         "inputSchema": {
           "type": "object",
           "properties": {

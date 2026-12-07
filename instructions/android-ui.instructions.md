@@ -1,12 +1,15 @@
 ---
 applyTo: "**/ui/**/*.kt,**/*Screen.kt,**/*Composable*.kt,**/theme/**/*.kt,**/res/layout/**/*.xml,**/res/values/**/*.xml"
-description: Shared Android UI rules (Compose / XML) applied to every chat request touching UI files.
+description: Shared UI rules for Android Automotive in-vehicle apps (Compose / XML), applied to every chat request touching UI files.
 ---
-# Android UI — shared rules
+# In-vehicle UI (Android Automotive) — shared rules
 
-- Use theme tokens and generated Figma tokens; never hard-code colors, dimensions or font sizes.
-- Strings in `strings.xml`; support RTL (`start`/`end`) and font scale (no fixed text heights).
-- Compose: stateless composables (state + event lambdas), `Modifier` first optional parameter, `@Preview` for each state and dark theme.
-- Touch targets ≥ 48 dp on phones, ≥ 76 dp on Android Automotive; content descriptions for icon-only actions.
+- Target: Android Automotive head unit / passenger / cluster displays only (no phone/tablet layouts).
+- Theme and generated Figma tokens only — no hard-coded colors, sizes or font sizes; day and night themes.
+- Touch targets ≥ 76 × 76 dp, icons 44/36/24 dp, glanceable text (primary ≈ 32 dp, secondary ≈ 24 dp).
+- Respect `CarUxRestrictionsManager`: no keyboard, video or long lists while driving.
+- Rotary/D-pad: every interactive element focusable with a visible focus state and logical order.
+- Handle OEM system bars and cutouts with insets; no fixed screen sizes.
+- Strings in `strings.xml`; RTL with `start`/`end`; no fixed text heights.
+- Compose: stateless composables, `Modifier` first optional parameter, previews per state at the car resolution, stable test tags.
 - Reuse design-system components before creating new ones.
-- Android Automotive: glanceable text, rotary focus for every interactive element, respect UX restrictions while driving.

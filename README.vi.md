@@ -4,11 +4,11 @@
 
 # Token Guard
 
-**Tiết kiệm token Copilot mà không giảm chất lượng code — kèm sẵn bộ agent cho Android Automotive và chuyển Figma sang UI Android.**
+**Tiết kiệm token Copilot mà không giảm chất lượng code — kèm sẵn bộ agent cho Android Automotive: platform và app chạy trên xe.**
 
 [English](README.md) · **Tiếng Việt**
 
-![version](https://img.shields.io/badge/version-0.8.0-2563eb)
+![version](https://img.shields.io/badge/version-0.9.0-2563eb)
 ![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A5%201.96-007ACC?logo=visualstudiocode&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
@@ -23,7 +23,7 @@
 - [Cài đặt](#cài-đặt)
 - [Bắt đầu nhanh](#bắt-đầu-nhanh)
 - [Bộ agent Android Automotive](#bộ-agent-android-automotive)
-- [Agent UI Android (Figma)](#agent-ui-android-figma)
+- [Agent UI trên xe (Figma)](#agent-ui-trên-xe-figma)
 - [Tool và skill cho agent mode](#tool-và-skill-cho-agent-mode)
 - [Helper model (model công ty hoặc model Copilot rẻ)](#helper-model)
 - [Cấu hình](#cấu-hình)
@@ -45,7 +45,7 @@ Coding agent tốn phần lớn token vào những thứ model không cần: log
 | 💬 | **Chat participant `@lean`** | Nén log, lịch sử và code context rồi gửi sang Copilot. Sau mỗi câu trả lời hiện số token vào / ra / tiết kiệm. |
 | 🤖 | **Agent Lean** | Agent Copilot với bộ tool giới hạn và luật tiết kiệm: đọc theo đoạn, không đọc log thô, trả lời ngắn. |
 | 🚗 | **6 agent Android Automotive** | Kiến trúc, dev app Kotlin, dev platform Java, test, review, debug — nối với nhau bằng nút handoff. |
-| 🎨 | **4 agent UI Android** | Figma UI Dev (Figma → Compose / XML), UX Reviewer (so code với Figma), **Compose Test Engineer** (test Compose cho mọi trạng thái trong Figma) và **Figma Delivery** — Figma → code → build → cài lên board → test → báo cáo evidence. |
+| 🎨 | **4 agent UI trên xe** | AAOS Figma UI Dev (Figma → Compose / XML), AAOS UX Reviewer (so code với Figma), **AAOS Compose Test Engineer** (test Compose cho mọi trạng thái trong Figma) và **AAOS Figma Delivery** — Figma → code → build → cài lên board → test → báo cáo evidence. |
 | 🛠️ | **8 tool cho agent mode** | `#trimLog`, `#readSymbol`, `#runTrimmed`, `#designTokens`, `#device`, `#installApk`, `#uiDump`, `#evidence` — kết quả gọn, output đầy đủ lưu ra file. |
 | 📚 | **7 skill** | `/android-log-triage`, `/build-error-fix`, `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`, `/device-test-evidence`, `/compose-ui-testing`. |
 | 🧠 | **Helper model** | Dùng model OpenAI-compatible của công ty cho việc rẻ (phân loại câu hỏi, tóm tắt, rút gọn log); dự phòng bằng model Copilot rẻ nhất. |
@@ -59,8 +59,8 @@ Coding agent tốn phần lớn token vào những thứ model không cần: log
 
 ## Cài đặt
 
-1. Tải [`release/token-guard-0.8.0.vsix`](release/token-guard-0.8.0.vsix).
-2. VS Code → **Extensions** → `…` → **Install from VSIX…** (hoặc `code --install-extension token-guard-0.8.0.vsix`).
+1. Tải [`release/token-guard-0.9.0.vsix`](release/token-guard-0.9.0.vsix).
+2. VS Code → **Extensions** → `…` → **Install from VSIX…** (hoặc `code --install-extension token-guard-0.9.0.vsix`).
 3. Đăng nhập GitHub Copilot, hoặc tự thêm model bằng **Chat: Manage Language Models** (BYOK).
 
 Yêu cầu: VS Code 1.96 trở lên (custom agent và skill cần bản VS Code mới). Chạy trên Windows, macOS và Linux.
@@ -96,23 +96,23 @@ Luồng thường dùng: **Architect → Implement → Write tests → Review �
 Luật chung cho `.kt`, `.java`, `Android.bp`, `AndroidManifest.xml` được áp dụng tự động.
 Tắt cả bộ bằng `tokenGuard.agents.automotive: false`. Muốn chỉnh một agent: chép file từ `agents/automotive/` vào `.github/agents/` của project rồi đổi `name`.
 
-## Agent UI Android (Figma)
+## Agent UI trên xe (Figma)
 
 | Agent | Vai trò | Sửa file | Chuyển tiếp sang |
 |---|---|---|---|
-| **Figma UI Dev** | Frame Figma → Jetpack Compose hoặc XML: token, tái sử dụng component, đủ trạng thái, preview; luật cho điện thoại và xe | Có | UX Reviewer · Compose Test Engineer |
-| **Compose Test Engineer** | Test UI Compose: mỗi trạng thái Figma một test, tương tác → event, enabled/selected, kiểm tra accessibility (API 34+), cỡ chữ lớn, RTL, dark theme, screenshot test nếu project có; chạy trên JVM (Robolectric) và trên board; cấm sleep, cấm assert yếu | Có | Figma UI Dev · AAOS Code Reviewer |
-| **UX Reviewer** | So code với Figma: điểm khớp thiết kế, trạng thái còn thiếu, token, accessibility, UX trên xe | Không | Figma UI Dev |
-| **Figma Delivery** | Trọn quy trình: đọc Figma → spec màn hình → code (qua Figma UI Dev) → build → `adb connect` + cài → test trên board → báo cáo evidence | Có | Compose Test Engineer · UX Reviewer |
+| **AAOS Figma UI Dev** | Frame Figma → UI Compose hoặc XML trên xe: token, tái sử dụng component, đủ trạng thái, touch 76 dp, rotary, giới hạn khi lái, ngày/đêm | Có | AAOS UX Reviewer · AAOS Compose Test Engineer |
+| **AAOS Compose Test Engineer** | Test UI Compose: mỗi trạng thái Figma một test, tương tác → event, giới hạn khi lái, focus rotary, touch 76 dp, ngày/đêm, accessibility (API 34+), screenshot test ở độ phân giải xe; chạy trên JVM (Robolectric) và trên head unit; cấm sleep, cấm assert yếu | Có | AAOS Figma UI Dev · AAOS Code Reviewer |
+| **AAOS UX Reviewer** | So code với Figma: điểm khớp thiết kế, trạng thái còn thiếu, token, mất tập trung khi lái, rotary, ngày/đêm, accessibility | Không | AAOS Figma UI Dev |
+| **AAOS Figma Delivery** | Trọn quy trình: đọc Figma → spec màn hình → code (qua AAOS Figma UI Dev) → build → `adb connect` + cài → test trên board → báo cáo evidence | Có | AAOS Compose Test Engineer · AAOS UX Reviewer |
 
 **Kết nối Figma.** Token Guard tự đăng ký Figma MCP server chính thức (`figma`) — không cần sửa `mcp.json`. Lần đầu dùng, VS Code sẽ yêu cầu đăng nhập Figma.
 `tokenGuard.figma.mcpServer`: `remote` (mặc định, `https://mcp.figma.com/mcp`, cần link frame có `node-id`) · `desktop` (MCP server của app Figma desktop, bật trong Dev Mode, dùng được vùng đang chọn) · `off` (nếu đã tự cấu hình Figma trong `mcp.json`).
 
 **Quy trình tiết kiệm token** có sẵn trong agent: gọi `get_metadata` lấy khung trước → chỉ gọi `get_design_context` cho phần cần làm → một lần `get_screenshot` cuối cùng. Design token từ `get_variable_defs` được `#designTokens` chuyển thành code (cố định, không tốn token output của model).
 
-Cách dùng: chọn **Figma UI Dev**, dán link frame và màn hình đích, vd. `https://www.figma.com/design/<file>?node-id=12-345 → SettingsScreen.kt`.
+Cách dùng: chọn **AAOS Figma UI Dev**, dán link frame và màn hình đích, vd. `https://www.figma.com/design/<file>?node-id=12-345 → SettingsScreen.kt`.
 
-### Quy trình Figma → board (Figma Delivery)
+### Quy trình Figma → board (AAOS Figma Delivery)
 
 ```
 Link Figma ─► 1 Đọc thiết kế ─► 2 Spec màn hình ─► 3 Code ─► 4 Build (Gradle)
@@ -136,11 +136,11 @@ Evidence lưu ở `evidence/<thời-gian>_<tên>/`: mỗi bước kiểm tra m�
 | `#runTrimmed` | Chạy build trong terminal | Exit code + chỉ phần lỗi; hỏi xác nhận trước khi chạy |
 | `#designTokens` | Tự viết file theme | Biến Figma → `FigmaColors.kt` / `FigmaDimens.kt` / `FigmaTypography.kt` hoặc `figma_colors.xml` / `figma_dimens.xml` |
 | `#device` | Gõ lệnh adb | `connect`, `info`, `launch`, `tap` (theo id / text / mô tả), `text`, `key`, `swipe`, `back`, `wait`, `shell` chỉ đọc |
-| `#installApk` | Tự `adb install` | APK mới nhất của module, `-r -t -g`, `--user current` trên Android Automotive (hỏi xác nhận) |
-| `#uiDump` | XML uiautomator thô / ảnh chụp | Danh sách màn hình gọn: text, id, tâm, kích thước dp, ⚠ touch target < 48 dp (điện thoại) / 76 dp (xe) |
+| `#installApk` | Tự `adb install` | APK mới nhất của module, `-r -t -g`, `--user current` (user 10+ của AAOS) (hỏi xác nhận) |
+| `#uiDump` | XML uiautomator thô / ảnh chụp | Danh sách màn hình gọn: text, id, tâm, kích thước dp, ⚠ touch target < 76 dp |
 | `#evidence` | Tự chụp và gom ảnh | `start` → `capture` (ảnh + pass/fail + ghi chú + log) → `finish` (`report.md`, `report.html`) |
 
-Skill: **`/android-log-triage`** (nguyên nhân crash/ANR), **`/build-error-fix`** (Gradle, Soong, CMake, test), **`/figma-to-compose`** (thiết kế → Compose, tiết kiệm token), **`/design-tokens-sync`** (biến Figma → theme), **`/ui-accessibility-check`** (touch target, tương phản, nhãn, cỡ chữ, RTL, rotary), **`/device-test-evidence`** (cài, test trên board, báo cáo evidence), **`/compose-ui-testing`** (mẫu test Compose và luật chống test chập chờn).
+Skill: **`/android-log-triage`** (nguyên nhân crash/ANR), **`/build-error-fix`** (Gradle, Soong, CMake, test), **`/figma-to-compose`** (thiết kế → Compose, tiết kiệm token), **`/design-tokens-sync`** (biến Figma → theme), **`/ui-accessibility-check`** (touch 76 dp, chữ dễ liếc, rotary, giới hạn khi lái, tương phản ngày/đêm), **`/device-test-evidence`** (cài, test trên board, báo cáo evidence), **`/compose-ui-testing`** (mẫu test Compose và luật chống test chập chờn).
 
 Chạy **Token Guard: Customize Lean Agent** để chép agent Lean vào `.github/agents/` rồi đổi tool bằng **Configure Tools…**
 
@@ -180,7 +180,7 @@ Với `auto`, nếu model công ty chưa cấu hình hoặc lỗi, Token Guard c
 | `tokenGuard.helper.copilotTasks` | `["summary"]` | Việc helper được phép chạy trên Copilot |
 | `tokenGuard.model.vendor` / `model.family` | trống | Cố định model cho `@lean` |
 | `tokenGuard.agents.automotive` | `true` | Hiện bộ agent AAOS và luật chung |
-| `tokenGuard.agents.androidUi` | `true` | Hiện agent UI Figma và luật UI chung |
+| `tokenGuard.agents.androidUi` | `true` | Hiện agent UI trên xe và luật UI chung |
 | `tokenGuard.figma.mcpServer` | `remote` | `remote` · `desktop` · `off` |
 | `tokenGuard.adb.path` | trống | Đường dẫn `adb` (mặc định: `$ANDROID_HOME/platform-tools`, rồi PATH) |
 | `tokenGuard.device.serial` | trống | Serial hoặc `ip:port` mặc định của thiết bị |

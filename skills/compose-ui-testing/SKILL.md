@@ -1,13 +1,13 @@
 ---
 name: compose-ui-testing
-description: Checklist and patterns for Jetpack Compose UI tests — test tags, state rendering, interactions, accessibility checks, clock control, Robolectric vs device runs, screenshot tests. Use when writing or reviewing Compose tests.
+description: Patterns for Jetpack Compose UI tests of Android Automotive in-vehicle apps — states, interactions, driving restrictions, rotary focus, 76 dp targets, day/night, accessibility checks, Robolectric vs head-unit runs, screenshot tests. Use when writing or reviewing Compose tests.
 argument-hint: Composable or screen to test
 ---
-# Compose UI testing — patterns
+# Compose UI testing for in-vehicle apps — patterns
 
 **Setup**
 - JVM: `@RunWith(AndroidJUnit4::class)` + Robolectric + `@get:Rule val rule = createComposeRule()`; `testImplementation("androidx.compose.ui:ui-test-junit4")`, `debugImplementation("androidx.compose.ui:ui-test-manifest")`.
-- Device: same tests under `src/androidTest`, or `createAndroidComposeRule<MainActivity>()` for activity-level flows.
+- Head unit / board / AAOS emulator: same tests under `src/androidTest`, or `createAndroidComposeRule<MainActivity>()` for activity-level flows.
 - Accessibility checks: `androidTestImplementation("androidx.compose.ui:ui-test-junit4-accessibility")`, `rule.enableAccessibilityChecks()` — device API 34+, not Robolectric.
 
 **Skeleton**
@@ -30,8 +30,29 @@ argument-hint: Composable or screen to test
 
 **Timing:** `rule.mainClock.autoAdvance = false` + `advanceTimeBy(ms)` for animations; `rule.waitUntil(5_000) { … }` for async; never `Thread.sleep`.
 
-**Variants:** wrap content in `CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 2f))` for font scale, `LocalLayoutDirection provides LayoutDirection.Rtl` for RTL, dark theme via the app theme parameter.
+**Variants:** `CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1.5f))` for font scale, `LocalLayoutDirection provides LayoutDirection.Rtl` for RTL, night theme via the app theme parameter.
 
-**Android Automotive:** touch targets `assertHeightIsAtLeast(76.dp)` / `assertWidthIsAtLeast(76.dp)`; rotary focus with `requestFocus()` + `assertIsFocused()`; restricted (driving) state hides non-optimized content.
+**In-vehicle checks:**
+```kotlin
+@Test fun drivingRestricted_hidesKeyboardEntry_andLimitsList() {
+    rule.setContent { AppTheme { SearchScreen(state = fakeState(items = 50, uxRestricted = true), onEvent = {}) } }
+    rule.onNodeWithTag(TestTags.SEARCH_FIELD).assertDoesNotExist()
+    rule.onAllNodesWithTag(TestTags.RESULT_ITEM).assertCountEquals(MAX_ITEMS_WHILE_DRIVING)
+}
+
+@Test fun everyAction_isAtLeast76dp() {
+    rule.setContent { AppTheme { HvacScreen(state = fakeState(), onEvent = {}) } }
+    rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { /* assert size >= 76.dp via onNode(...) */ }
+    rule.onNodeWithTag(TestTags.FAN_UP).assertHeightIsAtLeast(76.dp).assertWidthIsAtLeast(76.dp)
+}
+
+@Test fun rotary_dpadDown_movesFocusInOrder() {
+    rule.setContent { AppTheme { HvacScreen(state = fakeState(), onEvent = {}) } }
+    rule.onNodeWithTag(TestTags.FAN_DOWN).requestFocus()
+    rule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+    rule.onNodeWithTag(TestTags.FAN_UP).assertIsFocused()
+}
+```
+Render day and night (theme parameter); screenshot baselines at the car resolution, e.g. Robolectric `@Config(qualifiers = "w1920dp-h720dp-land-mdpi")`.
 
 **Flaky smells to reject:** sleeps, index-based node lookup, asserting only `assertExists()`, tests depending on order, real network/database, unmocked time.

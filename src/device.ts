@@ -94,7 +94,7 @@ export function parseUiXml(xml: string): UiNode[] {
 }
 
 export function formatUi(nodes: UiNode[], density: number, automotive: boolean, max = 80, pkg?: string): string {
-  const minDp = automotive ? 76 : 48;
+  const minDp = 76; // Android for Cars minimum touch target
   const pxPerDp = density / 160;
   const useful = nodes.filter((n) => (!pkg || n.pkg === pkg) && (n.text || n.desc || n.id || n.clickable) && n.b[2] > n.b[0] && n.b[3] > n.b[1]);
   const lines: string[] = [];
@@ -110,7 +110,7 @@ export function formatUi(nodes: UiNode[], density: number, automotive: boolean, 
     lines.push(`[${n.idx}] ${n.cls} ${label}${n.clickable ? ' clickable' : ''}${n.enabled ? '' : ' disabled'} @(${cx},${cy}) ${w}x${h}dp${flag}`);
   }
   const more = useful.length > max ? `\n… ${useful.length - max} more nodes (pass max or package to narrow)` : '';
-  return `${useful.length} meaningful nodes (of ${nodes.length}); min touch target ${minDp}dp${small ? `; ${small} too small` : ''}\n${lines.join('\n')}${more}`;
+  return `${automotive ? '' : '⚠ Not an Android Automotive build — results may not reflect the car.\n'}${useful.length} meaningful nodes (of ${nodes.length}); min touch target ${minDp}dp${small ? `; ${small} too small` : ''}\n${lines.join('\n')}${more}`;
 }
 
 export function findNode(nodes: UiNode[], sel: { text?: string; id?: string; desc?: string; index?: number }): UiNode | undefined {
@@ -175,7 +175,7 @@ function writeReport(r: Run): { md: string; html: string } {
     `|---|---|`,
     `| Verdict | **${verdict}** (${pass} passed, ${fail} failed, ${r.steps.length} steps) |`,
     `| Started / finished | ${r.started} / ${stamp()} |`,
-    dev ? `| Device | ${dev.model} · Android ${dev.android} (SDK ${dev.sdk}) · ${dev.automotive ? 'Automotive' : 'Phone/Tablet'} · ${dev.size} @ ${dev.density}dpi · ${dev.serial} |` : '',
+    dev ? `| Device | ${dev.model} · Android ${dev.android} (SDK ${dev.sdk}) · ${dev.automotive ? 'Android Automotive' : 'NOT automotive'} · ${dev.size} @ ${dev.density}dpi · ${dev.serial} |` : '',
     r.apk ? `| APK | \`${r.apk}\` |` : '',
     r.figma ? `| Figma | ${r.figma} |` : '',
     '',
@@ -195,7 +195,7 @@ table{border-collapse:collapse}td{border:1px solid #e5e7eb;padding:4px 8px}.step
 img{max-width:100%;border:1px solid #d1d5db;border-radius:6px;margin-top:8px}pre{background:#f3f4f6;padding:8px;overflow:auto;font-size:12px}</style></head><body>
 <h1>Test evidence — ${esc(r.name)} <span class="v">${verdict}</span></h1>
 <table><tr><td>Result</td><td>${pass} passed · ${fail} failed · ${r.steps.length} steps</td></tr><tr><td>Time</td><td>${r.started} → ${stamp()}</td></tr>
-${dev ? `<tr><td>Device</td><td>${esc(dev.model)} · Android ${esc(dev.android)} (SDK ${esc(dev.sdk)}) · ${dev.automotive ? 'Automotive' : 'Phone/Tablet'} · ${dev.size} @ ${dev.density}dpi · ${esc(dev.serial)}</td></tr>` : ''}
+${dev ? `<tr><td>Device</td><td>${esc(dev.model)} · Android ${esc(dev.android)} (SDK ${esc(dev.sdk)}) · ${dev.automotive ? 'Android Automotive' : 'NOT automotive'} · ${dev.size} @ ${dev.density}dpi · ${esc(dev.serial)}</td></tr>` : ''}
 ${r.apk ? `<tr><td>APK</td><td>${esc(r.apk)}</td></tr>` : ''}${r.figma ? `<tr><td>Figma</td><td><a href="${esc(r.figma)}">${esc(r.figma)}</a></td></tr>` : ''}</table>
 ${r.steps.map((s) => `<div class="step ${s.result}"><b>${s.n}. ${esc(s.title)}</b> — ${s.result.toUpperCase()}<br><small>${s.time}${s.note ? ' — ' + esc(s.note) : ''}</small>${s.shot ? `<br><img src="${s.shot}" alt="">` : ''}${s.log ? `<details><summary>Log</summary><pre>${esc(s.log)}</pre></details>` : ''}</div>`).join('\n')}
 </body></html>`;
@@ -238,7 +238,7 @@ export class DeviceTool implements vscode.LanguageModelTool<DeviceInput> {
         }
         const list = await adb(['devices', '-l'], { noSerial: true });
         const info = await deviceInfo();
-        return text(`${list.out}\n\nUsing ${info.serial}: ${info.model}, Android ${info.android} (SDK ${info.sdk}), ${info.automotive ? 'AUTOMOTIVE' : 'phone/tablet'}, ${info.size} @ ${info.density}dpi`);
+        return text(`${list.out}\n\nUsing ${info.serial}: ${info.model}, Android ${info.android} (SDK ${info.sdk}), ${info.automotive ? 'Android Automotive' : 'NOT an automotive build — in-vehicle checks may not apply'}, ${info.size} @ ${info.density}dpi`);
       }
       case 'info': {
         const info = await deviceInfo();
@@ -329,12 +329,12 @@ export class InstallApkTool implements vscode.LanguageModelTool<InstallInput> {
     const info = await deviceInfo();
     const args = ['install', '-r', '-t'];
     if (o.input.grantPermissions !== false) { args.push('-g'); }
-    if (info.automotive) { args.push('--user', 'current'); }
+    args.push('--user', 'current'); // AAOS: apps run as the foreground user (10+)
     args.push(apk);
     const r = await adb(args, { timeoutMs: 180000 });
     if (run) { run.apk = path.relative(root, apk); run.device = info; }
     const ok = /Success/.test(r.out);
-    return text(`${ok ? 'Installed' : 'Install FAILED'}: ${path.relative(root, apk)} → ${info.model} (${info.serial})${info.automotive ? ' for the current user' : ''}\n${ok ? '' : r.out.slice(-800)}`);
+    return text(`${ok ? 'Installed' : 'Install FAILED'}: ${path.relative(root, apk)} → ${info.model} (${info.serial}) for the current user\n${ok ? '' : r.out.slice(-800)}`);
   }
   prepareInvocation(o: vscode.LanguageModelToolInvocationPrepareOptions<InstallInput>) {
     return {
