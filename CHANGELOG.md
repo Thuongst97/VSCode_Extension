@@ -2,6 +2,12 @@
 
 All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.0] — 2026-12-07
+### Added
+- **Figma Delivery** agent: Figma → screen spec → implement → build → install on the board → test on device → evidence report.
+- Device tools: `device` (adb connect, launch, tap by id/text/description, type, keys, swipe), `installApk`, `uiDump` (compact screen list with touch-target checks), `evidence` (screenshots, logs, `report.md` / `report.html`).
+- Skill `device-test-evidence`; command **Open Test Evidence Folder**; settings `tokenGuard.adb.path`, `tokenGuard.device.serial`, `tokenGuard.evidence.dir`.
+
 ## [0.6.0] — 2026-12-07
 ### Added
 - **Figma UI Dev** and **UX Reviewer** agents for Android UI (Compose / XML, phone and Android Automotive).

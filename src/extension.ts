@@ -8,6 +8,7 @@ import { splitPromptAndLog, trimLog, digestKeepsKeys } from './logTrimmer';
 import { protectCode, restoreCode, hasCodeFence, hasVietnamese, stripCode, maskCodeBlocks } from './codeGuard';
 import { registerTools } from './tools';
 import { registerFigmaMcp } from './figmaMcp';
+import { registerDeviceTools } from './device';
 import { COPILOT_RULES, ROUTER_SYSTEM, ANSWER_SYSTEM, SPEC_SYSTEM, LOG_SYSTEM, VI_RULE, TRANSLATE_SYSTEM } from './prompts';
 
 let company: CompanyLLM;
@@ -28,6 +29,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     participant,
     ...registerTools({ saveFullLog, onSaved: (o, k) => budget.addToolSaving(o, k) }),
     ...registerFigmaMcp(),
+    ...registerDeviceTools(),
     vscode.commands.registerCommand('tokenGuard.customizeAgent', () => customizeAgent(ctx)),
     vscode.commands.registerCommand('tokenGuard.setApiKey', async () => {
       const key = await vscode.window.showInputBox({

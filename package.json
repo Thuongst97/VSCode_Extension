@@ -3,7 +3,7 @@
   "displayName": "Token Guard",
   "description": "@lean chat participant that compresses context before it reaches Copilot (log filtering, history masking, helper model) to save tokens",
   "icon": "media/icon-128.png",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "local",
   "license": "MIT",
   "repository": {
@@ -91,6 +91,11 @@
       {
         "command": "tokenGuard.customizeAgent",
         "title": "Customize Lean Agent (tools & instructions)",
+        "category": "Token Guard"
+      },
+      {
+        "command": "tokenGuard.openEvidence",
+        "title": "Open Test Evidence Folder",
         "category": "Token Guard"
       }
     ],
@@ -290,6 +295,24 @@
             "Do not register a Figma server (use your own mcp.json)."
           ],
           "markdownDescription": "Register the official Figma MCP server for the Figma agents. Turn `off` if you already configured Figma in `mcp.json` (avoids duplicate tools)."
+        },
+        "tokenGuard.adb.path": {
+          "type": "string",
+          "default": "",
+          "order": 0,
+          "markdownDescription": "Path to `adb`. Empty = `$ANDROID_HOME/platform-tools/adb`, then `adb` on PATH."
+        },
+        "tokenGuard.device.serial": {
+          "type": "string",
+          "default": "",
+          "order": 0,
+          "markdownDescription": "Default device serial or `ip:port` for the device tools (the `connect` action overrides it for the session)."
+        },
+        "tokenGuard.evidence.dir": {
+          "type": "string",
+          "default": "evidence",
+          "order": 0,
+          "markdownDescription": "Folder (relative to the workspace) for test evidence runs: screenshots, `report.md`, `report.html`."
         }
       }
     },
@@ -328,6 +351,10 @@
       {
         "path": "./agents/android-ui/ux-reviewer.agent.md",
         "when": "config.tokenGuard.agents.androidUi"
+      },
+      {
+        "path": "./agents/android-ui/figma-delivery.agent.md",
+        "when": "config.tokenGuard.agents.androidUi"
       }
     ],
     "chatSkills": [
@@ -345,6 +372,9 @@
       },
       {
         "path": "./skills/ui-accessibility-check/SKILL.md"
+      },
+      {
+        "path": "./skills/device-test-evidence/SKILL.md"
       }
     ],
     "languageModelTools": [
@@ -484,6 +514,224 @@
           "figma",
           "design-tokens",
           "android"
+        ]
+      },
+      {
+        "name": "tokenGuard_device",
+        "toolReferenceName": "device",
+        "displayName": "Token Guard: Device (adb)",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(device-mobile)",
+        "userDescription": "Connect to a board over adb, launch the app and drive the UI (tap, type, keys, swipe).",
+        "modelDescription": "Control an Android device/board through adb. Actions: connect (host ip[:port], selects it for later calls), info (model, Android version, automotive, displays, current user), launch (package [+ activity]), stop (package), tap (by id/text/desc/index from uiDump, or x,y), text (type text into the focused field), key (KEYCODE_*), swipe (x,y,x2,y2), back, home, wait (ms), shell (read-only diagnostics, asks for confirmation). Use display for multi-display head units.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "connect",
+                "info",
+                "launch",
+                "stop",
+                "tap",
+                "text",
+                "key",
+                "swipe",
+                "back",
+                "home",
+                "wait",
+                "shell"
+              ]
+            },
+            "host": {
+              "type": "string",
+              "description": "For connect: board address ip or ip:port."
+            },
+            "package": {
+              "type": "string"
+            },
+            "activity": {
+              "type": "string",
+              "description": "e.g. .MainActivity"
+            },
+            "id": {
+              "type": "string",
+              "description": "Resource id / test tag to tap."
+            },
+            "text": {
+              "type": "string",
+              "description": "Visible text to tap, or text to type for action=text."
+            },
+            "desc": {
+              "type": "string",
+              "description": "Content description to tap."
+            },
+            "index": {
+              "type": "number",
+              "description": "Node index from uiDump."
+            },
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "x2": {
+              "type": "number"
+            },
+            "y2": {
+              "type": "number"
+            },
+            "durationMs": {
+              "type": "number"
+            },
+            "key": {
+              "type": "string",
+              "description": "KEYCODE_ENTER, KEYCODE_DPAD_DOWN, …"
+            },
+            "ms": {
+              "type": "number"
+            },
+            "command": {
+              "type": "string",
+              "description": "For shell: read-only command."
+            },
+            "display": {
+              "type": "number",
+              "description": "Display id (multi-display)."
+            }
+          },
+          "required": [
+            "action"
+          ]
+        },
+        "tags": [
+          "android",
+          "adb",
+          "device"
+        ]
+      },
+      {
+        "name": "tokenGuard_installApk",
+        "toolReferenceName": "installApk",
+        "displayName": "Token Guard: Install APK",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(cloud-download)",
+        "userDescription": "Install the built APK on the connected device (asks for confirmation).",
+        "modelDescription": "Install an APK on the connected device with adb install -r -t -g (and --user current on Android Automotive). Without apkPath it picks the newest APK in <module>/build/outputs/apk. Build first with runTrimmed.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "apkPath": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string",
+              "description": "Gradle module, default app."
+            },
+            "grantPermissions": {
+              "type": "boolean",
+              "description": "Grant runtime permissions (-g). Default true."
+            }
+          }
+        },
+        "tags": [
+          "android",
+          "adb",
+          "device"
+        ]
+      },
+      {
+        "name": "tokenGuard_uiDump",
+        "toolReferenceName": "uiDump",
+        "displayName": "Token Guard: UI Dump",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(list-tree)",
+        "userDescription": "Read what is on the device screen as a compact list.",
+        "modelDescription": "Dump the current device screen (uiautomator) as a compact list: index, class, text, content description, resource id/test tag, clickable/disabled, center coordinates, size in dp, and ⚠ flags for touch targets smaller than 48dp (phone) or 76dp (automotive). Use package to keep only the app's nodes. Much cheaper than screenshots for checking texts, states and ids.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "package": {
+              "type": "string"
+            },
+            "max": {
+              "type": "number",
+              "description": "Max nodes, default 80."
+            },
+            "display": {
+              "type": "number"
+            }
+          }
+        },
+        "tags": [
+          "android",
+          "adb",
+          "device",
+          "testing"
+        ]
+      },
+      {
+        "name": "tokenGuard_evidence",
+        "toolReferenceName": "evidence",
+        "displayName": "Token Guard: Test Evidence",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(file-media)",
+        "userDescription": "Record test steps with device screenshots and logs, and write an evidence report.",
+        "modelDescription": "Test evidence on the device. action=start (name, figma link) creates evidence/<timestamp>_<name>/. action=capture records one step: device screenshot, title, result pass/fail/info, note, optional warning/error logcat of package (withLog), optional attachImage to also return the screenshot to you for visual comparison (costs tokens, use sparingly). action=finish writes report.md and report.html (device, APK, Figma link, steps, screenshots) and returns their paths.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "start",
+                "capture",
+                "finish"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "figma": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "result": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail",
+                "info"
+              ]
+            },
+            "note": {
+              "type": "string"
+            },
+            "package": {
+              "type": "string"
+            },
+            "withLog": {
+              "type": "boolean"
+            },
+            "attachImage": {
+              "type": "boolean"
+            },
+            "display": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        },
+        "tags": [
+          "android",
+          "testing",
+          "evidence"
         ]
       }
     ],

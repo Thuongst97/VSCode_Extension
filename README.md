@@ -8,7 +8,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-![version](https://img.shields.io/badge/version-0.6.0-2563eb)
+![version](https://img.shields.io/badge/version-0.7.0-2563eb)
 ![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A5%201.96-007ACC?logo=visualstudiocode&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
@@ -45,9 +45,9 @@ Coding agents burn most of their tokens on things the model does not need: raw l
 | 💬 | **`@lean` chat participant** | Compresses logs, history and code context, then sends the request to Copilot. Shows tokens in / out / saved after every answer. |
 | 🤖 | **Lean agent** | A Copilot agent with a restricted tool set and token-saving rules: reads ranges, never raw logs, short answers. |
 | 🚗 | **6 Android Automotive agents** | Architect, Kotlin app dev, Java platform dev, test engineer, code reviewer and debugger, linked by handoff buttons. |
-| 🎨 | **2 Figma UI agents** | Figma UI Dev (Figma → Jetpack Compose / XML) and UX Reviewer (implementation vs Figma, accessibility), using the official Figma MCP server — registered for you. |
-| 🛠️ | **4 agent-mode tools** | `#trimLog`, `#readSymbol`, `#runTrimmed`, `#designTokens` return compact results; full output is always saved to a file. |
-| 📚 | **5 skills** | `/android-log-triage`, `/build-error-fix`, `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`. |
+| 🎨 | **3 Figma UI agents** | Figma UI Dev (Figma → Compose / XML), UX Reviewer (code vs Figma) and **Figma Delivery** — Figma → code → build → install on the board → test → evidence report. |
+| 🛠️ | **8 agent-mode tools** | `#trimLog`, `#readSymbol`, `#runTrimmed`, `#designTokens`, `#device`, `#installApk`, `#uiDump`, `#evidence` — compact results, full output saved to files. |
+| 📚 | **6 skills** | `/android-log-triage`, `/build-error-fix`, `/figma-to-compose`, `/design-tokens-sync`, `/ui-accessibility-check`, `/device-test-evidence`. |
 | 🧠 | **Helper model** | Uses your company's OpenAI-compatible model for cheap jobs (routing, summaries, log digest); falls back to the cheapest Copilot model. |
 | 📊 | **Budget** | Status-bar counter, warnings at 70 % / 90 %, `/stats` report. |
 
@@ -59,8 +59,8 @@ Coding agents burn most of their tokens on things the model does not need: raw l
 
 ## Install
 
-1. Download [`release/token-guard-0.6.0.vsix`](release/token-guard-0.6.0.vsix).
-2. VS Code → **Extensions** → `…` → **Install from VSIX…** (or `code --install-extension token-guard-0.6.0.vsix`).
+1. Download [`release/token-guard-0.7.0.vsix`](release/token-guard-0.7.0.vsix).
+2. VS Code → **Extensions** → `…` → **Install from VSIX…** (or `code --install-extension token-guard-0.7.0.vsix`).
 3. Sign in to GitHub Copilot, or add your own model with **Chat: Manage Language Models** (BYOK).
 
 Requirements: VS Code 1.96 or later (custom agents and skills need a recent VS Code). Works on Windows, macOS and Linux.
@@ -102,6 +102,7 @@ Turn the set off with `tokenGuard.agents.automotive: false`. To customize one, c
 |---|---|---|---|
 | **Figma UI Dev** | Figma frame → Jetpack Compose or XML views: tokens, reused components, all states, previews; phone and car rules | Yes | UX Reviewer · AAOS Test Engineer |
 | **UX Reviewer** | Implementation vs Figma: fidelity score, missing states, tokens, accessibility, automotive UX | No | Figma UI Dev |
+| **Figma Delivery** | End to end: read Figma → screen spec → implement (via Figma UI Dev) → build → `adb connect` + install → test on the board → evidence report | Yes | UX Reviewer |
 
 **Figma connection.** Token Guard registers the official Figma MCP server (`figma`) for you — no `mcp.json` needed. On first use VS Code asks you to sign in to Figma.
 `tokenGuard.figma.mcpServer`: `remote` (default, `https://mcp.figma.com/mcp`, needs a frame link with `node-id`) · `desktop` (Figma desktop app, Dev Mode MCP server, can use the current selection) · `off` (if you already configured Figma in `mcp.json`).
@@ -109,6 +110,19 @@ Turn the set off with `tokenGuard.agents.automotive: false`. To customize one, c
 **Token-saving workflow** built into the agents: `get_metadata` outline first → `get_design_context` only on the sections needed → one `get_screenshot` at the end. Design tokens from `get_variable_defs` are turned into code by `#designTokens` (deterministic, no model output tokens).
 
 Usage: pick **Figma UI Dev**, paste the frame link and the target, e.g. `https://www.figma.com/design/<file>?node-id=12-345 → SettingsScreen.kt`.
+
+### Figma → board pipeline (Figma Delivery)
+
+```
+Figma link ─► 1 Read design ─► 2 Screen spec ─► 3 Implement ─► 4 Build (Gradle)
+          ─► 5 adb connect + install + launch ─► 6 Test on board (tap / type / uiDump / screenshots) ─► 7 report.html
+```
+Example: `https://www.figma.com/design/<file>?node-id=12-345 → HvacScreen.kt, board 192.168.1.50`.
+Add *"stop after the spec for my approval"* if you want to check the plan first. Installing the APK and device shell commands ask for confirmation.
+
+Evidence goes to `evidence/<timestamp>_<name>/`: one screenshot per check, warning/error logcat on failures, `report.md` and `report.html` (device, Android version, APK, Figma link, pass/fail per step).
+
+<p align="center"><img src="docs/images/evidence-report.png" width="620" alt="Evidence report"/></p>
 
 <p align="center"><img src="docs/images/figma-mcp.png" width="560" alt="Figma MCP server registered by Token Guard"/></p>
 
@@ -120,8 +134,12 @@ Usage: pick **Figma UI Dev**, paste the frame link and the target, e.g. `https:/
 | `#readSymbol` | Reading a whole file | One function, method or class with line numbers (Kotlin, Java, C/C++, Python, TS, …) |
 | `#runTrimmed` | Running a build in the terminal | Exit code + only the errors; asks for confirmation before running |
 | `#designTokens` | Writing theme files by hand | Figma variables → `FigmaColors.kt` / `FigmaDimens.kt` / `FigmaTypography.kt` or `figma_colors.xml` / `figma_dimens.xml` |
+| `#device` | Typing adb commands | `connect`, `info`, `launch`, `tap` (by id / text / description), `text`, `key`, `swipe`, `back`, `wait`, read-only `shell` |
+| `#installApk` | `adb install` by hand | Newest APK of the module, `-r -t -g`, `--user current` on Android Automotive (asks for confirmation) |
+| `#uiDump` | Raw uiautomator XML / screenshots | Compact screen list: text, id, center, size in dp, ⚠ touch targets < 48 dp (phone) / 76 dp (car) |
+| `#evidence` | Collecting screenshots manually | `start` → `capture` (screenshot + pass/fail + note + logs) → `finish` (`report.md`, `report.html`) |
 
-Skills: **`/android-log-triage`** (crash/ANR root cause), **`/build-error-fix`** (Gradle, Soong, CMake, tests), **`/figma-to-compose`** (design → Compose, token-lean), **`/design-tokens-sync`** (Figma variables → theme), **`/ui-accessibility-check`** (touch targets, contrast, labels, font scale, RTL, rotary).
+Skills: **`/android-log-triage`** (crash/ANR root cause), **`/build-error-fix`** (Gradle, Soong, CMake, tests), **`/figma-to-compose`** (design → Compose, token-lean), **`/design-tokens-sync`** (Figma variables → theme), **`/ui-accessibility-check`** (touch targets, contrast, labels, font scale, RTL, rotary), **`/device-test-evidence`** (install, test on the board, evidence report).
 
 Run **Token Guard: Customize Lean Agent** to copy the Lean agent into `.github/agents/` and change its tools with **Configure Tools…**
 
@@ -163,10 +181,13 @@ With `auto`, if the company model is not configured or fails, Token Guard switch
 | `tokenGuard.agents.automotive` | `true` | Show the AAOS agents and shared instructions |
 | `tokenGuard.agents.androidUi` | `true` | Show the Figma UI agents and shared UI instructions |
 | `tokenGuard.figma.mcpServer` | `remote` | `remote` · `desktop` · `off` |
+| `tokenGuard.adb.path` | empty | Path to `adb` (default: `$ANDROID_HOME/platform-tools`, then PATH) |
+| `tokenGuard.device.serial` | empty | Default device serial or `ip:port` |
+| `tokenGuard.evidence.dir` | `evidence` | Folder for evidence runs |
 
 ## Commands
 
-`Token Guard:` Set Company API Key · Test Company Endpoint · Test Helper Model · Select Helper Model… · Select Model for @lean… · Customize Lean Agent · Show Stats · Reset Budget · Open Full Log
+`Token Guard:` Set Company API Key · Test Company Endpoint · Test Helper Model · Select Helper Model… · Select Model for @lean… · Customize Lean Agent · Open Test Evidence Folder · Show Stats · Reset Budget · Open Full Log
 
 ## Benchmark
 
@@ -204,6 +225,7 @@ Copilot in VS Code already does context compaction, prompt caching, deferred too
 - Token numbers are estimates from `countTokens`, not billing data.
 - Each `@lean` turn may add 1–3 helper calls (slightly slower).
 - Building AOSP (`m`) requires Linux; everything else works on all platforms.
+- Device tools need `adb` (Android SDK platform-tools) and a board reachable over USB or TCP (`adb tcpip 5555`).
 
 ## Project structure
 
@@ -219,6 +241,7 @@ src/budget.ts         status bar, stats
 src/modelPicker.ts    model QuickPick for settings
 src/designTokens.ts   Figma variables → Compose / XML tokens
 src/figmaMcp.ts       registers the official Figma MCP server
+src/device.ts         adb tools: device, installApk, uiDump, evidence report
 src/prompts.ts        all system prompts
 agents/               Lean, automotive/*.agent.md, android-ui/*.agent.md
 skills/               log triage, build fix, figma-to-compose, design-tokens-sync, ui-accessibility-check
