@@ -32,6 +32,7 @@
 - [How it works](#how-it-works)
 - [Limitations](#limitations)
 - [Project structure](#project-structure)
+- [Use with other coding agents (npm skills)](#use-with-other-coding-agents-npm-skills)
 - [Changelog](CHANGELOG.md) · [License](LICENSE)
 
 ## Why Token Guard
@@ -162,6 +163,16 @@ The helper does cheap jobs: routing knowledge questions, summarizing old turns, 
 Store the key with **Token Guard: Set Company API Key** (kept in VS Code SecretStorage). Self-signed certificate? Start VS Code with `NODE_EXTRA_CA_CERTS=/path/ca.pem`.
 
 With `auto`, if the company model is not configured or fails, Token Guard switches to the **cheapest Copilot model** (GPT-6 Luna → Claude Haiku 5.5 → GPT-5.4 nano → mini/flash models) and retries the company model after 5 minutes. Copilot helper tokens are counted in the budget, so by default only `summary` runs on Copilot (`tokenGuard.helper.copilotTasks`).
+
+## Use with other coding agents (npm skills)
+
+Not on Copilot? All agents and skills are also published as portable **Agent Skills** with a CLI toolkit — Claude Code, Codex, Cursor, Gemini CLI or your company's own agent:
+
+```bash
+npx automotive-android-skills install            # detected agents + .agents/skills
+npx automotive-android-skills install -d <dir>   # custom agent that reads SKILL.md from a folder
+```
+Details: [`packages/automotive-android-skills`](packages/automotive-android-skills/README.md).
 
 ## Settings
 

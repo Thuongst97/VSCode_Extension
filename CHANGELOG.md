@@ -2,6 +2,11 @@
 
 All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [skills 1.0.0] — 2026-12-07
+### Added
+- **automotive-android-skills** npm package: all agents and skills as portable Agent Skills (19 `SKILL.md`) for Claude Code, GitHub Copilot, Codex, Cursor, Gemini CLI or a custom folder; installer CLI (`install`, `list`, `doctor`, `uninstall`, `export`).
+- `aas-tools` toolkit CLI (trim-log, read-symbol, run, design-tokens, device/adb, install-apk, ui-dump, instrument, evidence) shared with the extension code.
+
 ## [0.9.1] — 2026-12-07
 ### Added
 - Device-access (adb) workflow in AAOS Test Engineer, AAOS Compose Test Engineer, AAOS Debugger, AAOS App Dev (smoke check) and AAOS Platform Dev: preconditions, `adb connect`, install app + androidTest APK for the current user, run tests, evidence.

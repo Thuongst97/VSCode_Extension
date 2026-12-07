@@ -1,0 +1,25 @@
+{
+  "name": "automotive-android-skills",
+  "version": "1.0.0",
+  "description": "Agent Skills for Android Automotive (AAOS) platform and in-vehicle app development — architect, Kotlin/Java dev, tests, Compose tests, review, debugging, Figma → head unit delivery — plus a token-saving adb/log toolkit. Works with Claude Code, GitHub Copilot, Codex, Cursor, Gemini CLI and any agent that reads SKILL.md.",
+  "keywords": ["agent-skills", "skills", "android-automotive", "aaos", "android", "automotive", "jetpack-compose", "figma", "adb", "claude-code", "copilot", "codex", "cursor"],
+  "license": "MIT",
+  "author": "Thuongst97",
+  "repository": { "type": "git", "url": "https://github.com/Thuongst97/VSCode_Extension", "directory": "packages/automotive-android-skills" },
+  "homepage": "https://github.com/Thuongst97/VSCode_Extension/tree/main/packages/automotive-android-skills#readme",
+  "type": "module",
+  "bin": {
+    "automotive-android-skills": "bin/cli.mjs",
+    "aas-tools": "skills/aaos-toolkit/scripts/aas-tools.mjs"
+  },
+  "files": ["bin", "skills", "README.md", "README.vi.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "python3 scripts/build_skills.py && node scripts/bundle.mjs",
+    "test": "node scripts/smoke-test.mjs",
+    "prepack": "node scripts/bundle.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

@@ -1,0 +1,68 @@
+name: Release skills package
+
+# Packs automotive-android-skills, attaches the .tgz to a GitHub Release (skills-vX.Y.Z)
+# and publishes to npm when the NPM_TOKEN secret is set.
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/automotive-android-skills/**
+      - src/**
+      - .github/workflows/release-skills.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/automotive-android-skills
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+
+      - name: Install and test
+        run: |
+          npm ci --no-audit --no-fund
+          node scripts/bundle.mjs
+          node scripts/smoke-test.mjs
+
+      - name: Read version
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub release (once per version)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          if gh release view "skills-v$V" >/dev/null 2>&1; then
+            echo "skills-v$V already released"; exit 0
+          fi
+          rm -f *.tgz && npm pack
+          gh release create "skills-v$V" "automotive-android-skills-$V.tgz" \
+            --title "automotive-android-skills v$V" \
+            --target "$GITHUB_SHA" --latest=false \
+            --notes "Agent Skills for Android Automotive (19 skills + aas-tools toolkit).
+
+          Install (no npm registry needed):
+          \`\`\`bash
+          npx https://github.com/${{ github.repository }}/releases/download/skills-v$V/automotive-android-skills-$V.tgz install
+          \`\`\`
+          See packages/automotive-android-skills/README.md for agents, options and the toolkit."
+
+      - name: Publish to npm (if NPM_TOKEN is set)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "NPM_TOKEN not set — skipping npm publish"; exit 0; fi
+          V=${{ steps.v.outputs.version }}
+          if npm view "automotive-android-skills@$V" version >/dev/null 2>&1; then echo "already on npm"; exit 0; fi
+          npm publish --access public

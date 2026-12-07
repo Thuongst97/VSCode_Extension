@@ -32,6 +32,7 @@
 - [Cách hoạt động](#cách-hoạt-động)
 - [Giới hạn](#giới-hạn)
 - [Cấu trúc mã nguồn](#cấu-trúc-mã-nguồn)
+- [Dùng với coding agent khác (npm skills)](#dùng-với-coding-agent-khác-npm-skills)
 - [Changelog](CHANGELOG.md) · [License](LICENSE)
 
 ## Vì sao cần Token Guard
@@ -162,6 +163,16 @@ Helper làm các việc rẻ: phân loại câu hỏi kiến thức, tóm tắt 
 Lưu API key bằng **Token Guard: Set Company API Key** (nằm trong SecretStorage của VS Code). Endpoint dùng chứng chỉ tự ký? Mở VS Code với `NODE_EXTRA_CA_CERTS=/path/ca.pem`.
 
 Với `auto`, nếu model công ty chưa cấu hình hoặc lỗi, Token Guard chuyển sang **model Copilot rẻ nhất** (GPT-6 Luna → Claude Haiku 5.5 → GPT-5.4 nano → nhóm mini/flash) và thử lại model công ty sau 5 phút. Token của helper trên Copilot được tính vào ngân sách, nên mặc định chỉ việc `summary` chạy trên Copilot (`tokenGuard.helper.copilotTasks`).
+
+## Dùng với coding agent khác (npm skills)
+
+Không dùng Copilot? Toàn bộ agent và skill cũng có dạng **Agent Skills** kèm toolkit CLI — cho Claude Code, Codex, Cursor, Gemini CLI hoặc agent riêng của công ty:
+
+```bash
+npx automotive-android-skills install            # agent tìm thấy + .agents/skills
+npx automotive-android-skills install -d <thư-mục> # agent riêng đọc SKILL.md từ một thư mục
+```
+Chi tiết: [`packages/automotive-android-skills`](packages/automotive-android-skills/README.vi.md).
 
 ## Cấu hình
 
