@@ -1,12 +1,13 @@
-## Token Guard v0.4.0
+## Token Guard v0.5.0
 
 VS Code chat participant `@lean` that cuts Copilot token usage while keeping quality.
 
 ### Install
-Download `token-guard-0.4.0.vsix` → VS Code `Extensions` → `…` → `Install from VSIX…`
-(or `code --install-extension token-guard-0.4.0.vsix`).
+Download `token-guard-0.5.0.vsix` → VS Code `Extensions` → `…` → `Install from VSIX…`
+(or `code --install-extension token-guard-0.5.0.vsix`).
 
 ### What's new
+- **Android Automotive agents** built in: AAOS Architect, AAOS App Dev (Kotlin), AAOS Platform Dev (Java / CarService / AIDL), AAOS Test Engineer, AAOS Code Reviewer, AAOS Debugger — with handoff buttons (Plan → Implement → Tests → Review → Fix) and shared Kotlin/Java automotive instructions. Turn off with `tokenGuard.agents.automotive`.
 - **Lean custom agent** in the Copilot Chat agents dropdown: limited tool set (`read`, `search`, `edit`, `todo` + Token Guard tools) and token-saving instructions.
 - **Agent-mode tools**: `#trimLog` (trim logcat/tombstone/Gradle/Soong/JUnit logs), `#readSymbol` (read one function or class), `#runTrimmed` (run build/test, return only errors; asks for confirmation). Full output is always saved to a file.
 - **Skills**: `/android-log-triage`, `/build-error-fix`.

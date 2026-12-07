@@ -3,7 +3,7 @@
   "displayName": "Token Guard",
   "description": "@lean chat participant that compresses context before it reaches Copilot (log filtering, history masking, helper model) to save tokens",
   "icon": "media/icon-128.png",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "local",
   "license": "MIT",
   "engines": {
@@ -258,12 +258,42 @@
           "default": "copilot",
           "order": 3,
           "markdownDescription": "Vendor of the fallback helper model (`copilot`, or another model provider installed in VS Code). Set automatically by **[Choose from available models](command:tokenGuard.selectHelperModel)**."
+        },
+        "tokenGuard.agents.automotive": {
+          "type": "boolean",
+          "default": true,
+          "order": 0,
+          "markdownDescription": "Show the Android Automotive agents (AAOS Architect, App Dev, Platform Dev, Test Engineer, Code Reviewer, Debugger) and apply the shared Kotlin/Java automotive instructions."
         }
       }
     },
     "chatAgents": [
       {
         "path": "./agents/lean.agent.md"
+      },
+      {
+        "path": "./agents/automotive/aaos-architect.agent.md",
+        "when": "config.tokenGuard.agents.automotive"
+      },
+      {
+        "path": "./agents/automotive/aaos-app-dev.agent.md",
+        "when": "config.tokenGuard.agents.automotive"
+      },
+      {
+        "path": "./agents/automotive/aaos-platform-dev.agent.md",
+        "when": "config.tokenGuard.agents.automotive"
+      },
+      {
+        "path": "./agents/automotive/aaos-test-engineer.agent.md",
+        "when": "config.tokenGuard.agents.automotive"
+      },
+      {
+        "path": "./agents/automotive/aaos-code-reviewer.agent.md",
+        "when": "config.tokenGuard.agents.automotive"
+      },
+      {
+        "path": "./agents/automotive/aaos-debugger.agent.md",
+        "when": "config.tokenGuard.agents.automotive"
       }
     ],
     "chatSkills": [
@@ -367,6 +397,12 @@
           "build",
           "token-saving"
         ]
+      }
+    ],
+    "chatInstructions": [
+      {
+        "path": "./instructions/aaos-kotlin-java.instructions.md",
+        "when": "config.tokenGuard.agents.automotive"
       }
     ]
   },

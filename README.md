@@ -1,7 +1,6 @@
 # Token Guard (`@lean`)
 
-> **Cài nhanh:** tải `release/token-guard-0.4.0.vsix` → VS Code: `Extensions` → `…` → `Install from VSIX…` (hoặc `code --install-extension token-guard-0.4.0.vsix`).
-> Benchmark và kết quả: thư mục `benchmark/` (`benchmark/RESULTS.md`).
+> **Cài nhanh:** tải `release/token-guard-0.5.0.vsix` → VS Code: `Extensions` → `…` → `Install from VSIX…`. Benchmark: `benchmark/RESULTS.md`.
 
 Chat participant cho VS Code giúp **Copilot tiết kiệm token**, bằng cách dùng **model nội bộ của công ty** (endpoint OpenAI-compatible) để làm các việc "rẻ" trước khi gửi sang Copilot.
 
@@ -71,6 +70,12 @@ Mẹo: bôi đen đúng đoạn code cần sửa trước khi hỏi — extensio
 | `tokenGuard.log.aiDigestAboveLines` | 80 | Sau rule còn > N dòng thì nhờ AI rút gọn |
 | `tokenGuard.context.maxLines` | 200 | Giới hạn dòng code đưa vào |
 | `tokenGuard.output.language` | auto | Ngôn ngữ phần giải thích — xem bên dưới |
+
+## Thay đổi v0.5 — bộ agent Android Automotive
+Cài extension là có sẵn 6 agent trong dropdown **Agent** (tắt bằng setting `tokenGuard.agents.automotive`):
+AAOS Architect (plan) · AAOS App Dev (Kotlin) · AAOS Platform Dev (Java/CarService/AIDL) · AAOS Test Engineer · AAOS Code Reviewer · AAOS Debugger.
+Có nút handoff giữa các agent (Plan → Implement → Tests → Review → Fix) và file instructions chung cho `.kt/.java/Android.bp/AndroidManifest.xml`.
+Muốn sửa: chép file từ `agents/automotive/` vào `.github/agents/` của project rồi đổi `name`.
 
 ## Thay đổi v0.4 — Lean agent, skills, tools
 - **Custom agent "Lean"** (chọn trong dropdown Agent của Copilot Chat): chỉ dùng tool `read`, `search`, `edit`, `todo` + 3 tool của Token Guard; instructions bắt đọc theo đoạn, không đọc log thô, trả lời ngắn.
