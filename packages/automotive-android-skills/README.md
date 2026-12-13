@@ -7,7 +7,7 @@
 **English** · [Tiếng Việt](README.vi.md)
 
 ![npm](https://img.shields.io/badge/npm-automotive--android--skills-cb3837?logo=npm)
-![skills](https://img.shields.io/badge/skills-19-2563eb)
+![skills](https://img.shields.io/badge/skills-20-2563eb)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Copilot%20%7C%20Codex%20%7C%20Cursor%20%7C%20Gemini%20%7C%20custom-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
 
@@ -65,9 +65,24 @@ Other commands: `list` · `doctor` (Node, adb, connected head units, installed s
 | `figma-to-compose` · `design-tokens-sync` | Figma → Compose · Figma variables → theme |
 | `ui-accessibility-check` · `compose-ui-testing` | In-vehicle a11y checklist · Compose test patterns |
 | `device-test-evidence` | Install, test on the head unit, screenshot evidence |
+| `figma-compose-tdd` | Figma → UX spec → Compose tests (approved, then locked) → implement until green → Robot Framework report → pixel diff vs Figma → report |
 | `aaos-toolkit` | The CLI used by all of the above (always installed) |
 
 Ask your agent naturally ("debug this crash: logs/crash.txt") or by name ("use aaos-figma-delivery: <figma link> → HvacScreen.kt, board 192.168.1.50").
+
+## Test-first delivery: `figma-compose-tdd`
+
+For a feature that needs proof, not just code. The agent reads Figma, writes a UX spec with a test-tag
+contract and numbered acceptance checks, writes the Compose UI tests first (red), and **stops for you
+to review them**. After you approve, it locks them (`tests.lock.json`; `test-lock.py check` fails if
+a locked test changes), implements until every test is green, runs them through Robot Framework
+(`report.html`/`log.html` with video, logcat, screenshots, flaky tags), diffs the app screenshots
+against the Figma frames and writes `RESULTS.md`. It stops again for your final review.
+
+Needs Python 3.9+ once per machine: `pip install -r <skills dir>/figma-compose-tdd/engine/requirements.txt Pillow`,
+then `python <skills dir>/figma-compose-tdd/scripts/doctor.py`. For GitHub Copilot, also copy
+`figma-compose-tdd/copilot/*.instructions.md` to `.github/instructions/` so Copilot never edits
+locked tests. Use: `/figma-compose-tdd <figma link>` (Copilot Chat agent mode, Copilot CLI, Claude Code).
 
 ## Toolkit (`aas-tools`)
 

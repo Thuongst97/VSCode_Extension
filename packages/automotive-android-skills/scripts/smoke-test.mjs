@@ -17,6 +17,19 @@ const out = sh('npx automotive-android-skills install', proj);
 assert(existsSync(join(proj, '.claude/skills/aaos-figma-delivery/SKILL.md')), 'installed to detected Claude Code dir');
 assert(existsSync(join(proj, '.agents/skills/aaos-toolkit/scripts/aas-tools.mjs')), 'installed universal .agents/skills with toolkit');
 assert(existsSync(join(proj, '.aas/aas-tools.mjs')), 'toolkit shim .aas/aas-tools.mjs');
+const tdd = join(proj, '.claude/skills/figma-compose-tdd');
+assert(['SKILL.md', 'engine/ComposeRobot/parser.py', 'scripts/test-lock.py', 'scripts/scaffold.py', 'templates/testing/AppComposeRule.kt.tmpl', 'copilot/figma-compose-tdd-locked-tests.instructions.md'].every((f) => existsSync(join(tdd, f))), 'figma-compose-tdd installed with engine, scripts, templates');
+assert(!existsSync(join(tdd, 'engine/ComposeRobot/__pycache__')), 'no __pycache__ in the package');
+try {
+  execSync('python3 -c "import sys; assert sys.version_info >= (3, 9)"');
+  mkdirSync(join(proj, 'app'));
+  sh(`python3 ${join(tdd, 'scripts/scaffold.py')} --module app --package com.acme.hvac --app Hvac --screen Climate`, proj);
+  assert(/class ClimateScreenContractTest : HvacScreenContract/.test(readFileSync(join(proj, 'app/src/androidTest/java/com/acme/hvac/ScreenContractTests.kt'), 'utf8')), 'figma-compose-tdd scaffold');
+  sh(`python3 ${join(tdd, 'scripts/test-lock.py')} lock --module app --root . --approved-by Reviewer`, proj);
+  assert(/OK: \d+ locked files/.test(sh(`python3 ${join(tdd, 'scripts/test-lock.py')} check --module app --root .`, proj)), 'figma-compose-tdd test lock');
+} catch (e) {
+  if (e.message && e.message.includes('Command failed: python3 -c')) console.log('skip - figma-compose-tdd scripts (no Python 3.9+)'); else throw e;
+}
 assert(readFileSync(join(proj, '.gitignore'), 'utf8').includes('.aas/logs/'), '.gitignore updated');
 sh('npx automotive-android-skills install -d tools/agent/skills -s aaos-debugger', proj);
 assert(existsSync(join(proj, 'tools/agent/skills/aaos-debugger/SKILL.md')) && existsSync(join(proj, 'tools/agent/skills/aaos-toolkit')), 'custom dir + toolkit auto-added');

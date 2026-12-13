@@ -51,7 +51,7 @@ jobs:
           gh release create "skills-v$V" "automotive-android-skills-$V.tgz" \
             --title "automotive-android-skills v$V" \
             --target "$GITHUB_SHA" --latest=false \
-            --notes "Agent Skills for Android Automotive (19 skills + aas-tools toolkit).
+            --notes "Agent Skills for Android Automotive (20 skills + aas-tools toolkit).
 
           Install (no npm registry needed):
           \`\`\`bash
