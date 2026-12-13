@@ -7,6 +7,8 @@ import os, re, shutil, json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 PKG = pathlib.Path(__file__).resolve().parents[1]
 OUT = PKG / 'skills'
+# Skills maintained directly in this package (with scripts/templates), not generated: never deleted.
+KEEP = {'aaos-toolkit', 'figma-compose-tdd'}
 
 AGENTS = {  # agent file -> (skill name, when-to-use sentence)
   'agents/lean.agent.md': ('lean-coding', 'Use for any coding task where tokens/context must stay small: read only needed ranges, trimmed logs and builds, short answers.'),
@@ -93,7 +95,7 @@ def write_skill(name, desc, body, extra_files=None):
 def main():
     if OUT.exists():
         for p in OUT.iterdir():
-            if p.name != 'aaos-toolkit':
+            if p.name not in KEEP:
                 shutil.rmtree(p)
     # agents -> skills
     for rel, (name, when) in AGENTS.items():
