@@ -79,6 +79,10 @@ a locked test changes), implements until every test is green, runs them through 
 (`report.html`/`log.html` with video, logcat, screenshots, flaky tags), diffs the app screenshots
 against the Figma frames and writes `RESULTS.md`. It stops again for your final review.
 
+With [UI Match](https://github.com/Thuongst97/AndroidCarApplicationTest/tree/main/tools/ui-match) in the
+repository (`ui-match/screens.yaml`), the skill uses `ui-match sync, gen, status, run, verify` for the design
+data, the generated tests and the score, instead of reading Figma itself.
+
 Needs Python 3.9+ once per machine: `pip install -r <skills dir>/figma-compose-tdd/engine/requirements.txt Pillow`,
 then `python <skills dir>/figma-compose-tdd/scripts/doctor.py`. For GitHub Copilot, also copy
 `figma-compose-tdd/copilot/*.instructions.md` to `.github/instructions/` so Copilot never edits

@@ -1,5 +1,8 @@
 # Reading Figma efficiently
 
+With `ui-match/screens.yaml` in the repository, do not use this page: `ui-match sync` reads Figma
+(see [ui-match.md](./ui-match.md)).
+
 Figma MCP calls can be rationed (Starter/View seats get very few calls per month). Read once,
 write down what you learned in UX_SPEC.md, and reuse it.
 

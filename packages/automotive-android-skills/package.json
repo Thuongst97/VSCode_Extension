@@ -1,6 +1,6 @@
 {
   "name": "automotive-android-skills",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Agent Skills for Android Automotive (AAOS) platform and in-vehicle app development — architect, Kotlin/Java dev, tests, Compose tests, review, debugging, Figma → head unit delivery, test-first Figma → Compose with locked tests and Robot Framework reports — plus a token-saving adb/log toolkit. Works with Claude Code, GitHub Copilot, Codex, Cursor, Gemini CLI and any agent that reads SKILL.md.",
   "keywords": ["agent-skills", "skills", "android-automotive", "aaos", "android", "automotive", "jetpack-compose", "figma", "tdd", "robot-framework", "adb", "claude-code", "copilot", "codex", "cursor"],
   "license": "MIT",

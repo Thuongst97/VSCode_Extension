@@ -717,7 +717,7 @@ function findApk(root, module = "app", test = false) {
 }
 
 // toolkit/aas-tools.ts
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 var cwd = process.cwd();
 var stateDir = path2.join(cwd, ".aas");
 var statePath = (f) => path2.join(stateDir, f);

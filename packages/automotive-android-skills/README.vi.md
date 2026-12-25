@@ -78,6 +78,10 @@ xong agent khoá test (`tests.lock.json`; `test-lock.py check` báo lỗi nếu 
 khi mọi test xanh, chạy qua Robot Framework (`report.html`/`log.html` có video, logcat, ảnh chụp, tag
 flaky), so ảnh app với frame Figma và viết `RESULTS.md`, rồi dừng lần nữa để anh duyệt cuối.
 
+Khi repo có [UI Match](https://github.com/Thuongst97/AndroidCarApplicationTest/tree/main/tools/ui-match)
+(`ui-match/screens.yaml`), skill dùng `ui-match sync, gen, status, run, verify` để lấy thiết kế, sinh test
+và chấm điểm, không tự đọc Figma nữa.
+
 Cần Python 3.9+ (một lần mỗi máy): `pip install -r <thư mục skills>/figma-compose-tdd/engine/requirements.txt Pillow`,
 rồi `python <thư mục skills>/figma-compose-tdd/scripts/doctor.py`. Với GitHub Copilot, chép thêm
 `figma-compose-tdd/copilot/*.instructions.md` vào `.github/instructions/` để Copilot không bao giờ sửa
