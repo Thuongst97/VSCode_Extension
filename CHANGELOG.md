@@ -2,6 +2,17 @@
 
 All notable changes to Token Guard. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [skills 1.2.0] — 2026-12-31
+### Added
+- Skill `android-ui-automation`: read the UI tree (Views and Compose), choose between identical or unnamed elements, tap and verify, center screen and cluster, UI Automator test patterns.
+- `aas-tools`: `screenshot`, `device displays`, `device wait-for`, `device scroll-to`; `device tap` with `--near`, `--nth`, `--long`, `--diff`; `--display` for text, keys and swipes.
+### Changed
+- `ui-dump` prints states (checked, selected, disabled …), windows and the row of unnamed icons, and numbers only the listed elements.
+- `device tap` refuses when several elements match (before: tapped the first), and when `--index` is from an older screen. Partial matches are whole words.
+### Fixed
+- `ui-dump` could show an old screen after a failed dump, and the cluster instead of the center screen on AAOS.
+- Screenshots of another display used the logical instead of the physical display number.
+
 ## [skills 1.0.0] — 2026-12-07
 ### Added
 - **automotive-android-skills** npm package: all agents and skills as portable Agent Skills (19 `SKILL.md`) for Claude Code, GitHub Copilot, Codex, Cursor, Gemini CLI or a custom folder; installer CLI (`install`, `list`, `doctor`, `uninstall`, `export`).

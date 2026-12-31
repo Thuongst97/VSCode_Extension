@@ -7,7 +7,7 @@
 **English** · [Tiếng Việt](README.vi.md)
 
 ![npm](https://img.shields.io/badge/npm-automotive--android--skills-cb3837?logo=npm)
-![skills](https://img.shields.io/badge/skills-20-2563eb)
+![skills](https://img.shields.io/badge/skills-21-2563eb)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Copilot%20%7C%20Codex%20%7C%20Cursor%20%7C%20Gemini%20%7C%20custom-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
 
@@ -65,6 +65,7 @@ Other commands: `list` · `doctor` (Node, adb, connected head units, installed s
 | `figma-to-compose` · `design-tokens-sync` | Figma → Compose · Figma variables → theme |
 | `ui-accessibility-check` · `compose-ui-testing` | In-vehicle a11y checklist · Compose test patterns |
 | `device-test-evidence` | Install, test on the head unit, screenshot evidence |
+| `android-ui-automation` | Read the UI tree (Views and Compose), tell identical icons apart, tap and verify, several displays, UI Automator tests |
 | `figma-compose-tdd` | Figma → UX spec → Compose tests (approved, then locked) → implement until green → Robot Framework report → pixel diff vs Figma → report |
 | `aaos-toolkit` | The CLI used by all of the above (always installed) |
 
@@ -93,6 +94,8 @@ node .aas/aas-tools.mjs run -- ./gradlew :app:assembleDebug
 node .aas/aas-tools.mjs device connect 192.168.1.50
 node .aas/aas-tools.mjs install-apk --module app
 node .aas/aas-tools.mjs ui-dump --package com.acme.hvac
+node .aas/aas-tools.mjs device tap --desc "Raise temperature" --near "68°" --diff
+node .aas/aas-tools.mjs screenshot shot.png
 node .aas/aas-tools.mjs device instrument com.acme.hvac.test --class com.acme.HvacScreenTest
 node .aas/aas-tools.mjs evidence start "HVAC" && node .aas/aas-tools.mjs evidence capture "Fan up" --result pass && node .aas/aas-tools.mjs evidence finish
 ```

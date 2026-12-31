@@ -536,90 +536,11 @@ async function deviceInfo() {
     density: dens ? parseInt(dens.split(":")[1], 10) : 160
   };
 }
-function parseUiXml(xml) {
-  const nodes = [];
-  const re = /<node\b([^>]*?)\/?>/g;
-  let m;
-  const attr = (s, k) => {
-    const r = s.match(new RegExp(`\\s${k}="([^"]*)"`));
-    return r ? r[1].replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : "";
-  };
-  while (m = re.exec(xml)) {
-    const a = m[1];
-    const bm = attr(a, "bounds").match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
-    if (!bm) {
-      continue;
-    }
-    nodes.push({
-      idx: nodes.length,
-      cls: attr(a, "class").split(".").pop() ?? "",
-      text: attr(a, "text"),
-      id: attr(a, "resource-id").replace(/^.*:id\//, ""),
-      desc: attr(a, "content-desc"),
-      clickable: attr(a, "clickable") === "true",
-      focusable: attr(a, "focusable") === "true",
-      enabled: attr(a, "enabled") !== "false",
-      pkg: attr(a, "package"),
-      b: [+bm[1], +bm[2], +bm[3], +bm[4]]
-    });
-  }
-  return nodes;
-}
-function formatUi(nodes, density, automotive, max = 80, pkg) {
-  const minDp = 76;
-  const pxPerDp = density / 160;
-  const useful = nodes.filter((n) => (!pkg || n.pkg === pkg) && (n.text || n.desc || n.id || n.clickable) && n.b[2] > n.b[0] && n.b[3] > n.b[1]);
-  const lines = [];
-  let small = 0;
-  for (const n of useful.slice(0, max)) {
-    const w = Math.round((n.b[2] - n.b[0]) / pxPerDp);
-    const h = Math.round((n.b[3] - n.b[1]) / pxPerDp);
-    const cx = Math.round((n.b[0] + n.b[2]) / 2);
-    const cy = Math.round((n.b[1] + n.b[3]) / 2);
-    const flag2 = n.clickable && (w < minDp || h < minDp) ? ` \u26A0 target ${w}x${h}dp < ${minDp}dp` : "";
-    if (flag2) {
-      small++;
-    }
-    const label = [n.text && `"${n.text.slice(0, 60)}"`, n.desc && `desc="${n.desc.slice(0, 60)}"`, n.id && `id=${n.id}`].filter(Boolean).join(" ");
-    lines.push(`[${n.idx}] ${n.cls} ${label}${n.clickable ? " clickable" : ""}${n.enabled ? "" : " disabled"} @(${cx},${cy}) ${w}x${h}dp${flag2}`);
-  }
-  const more = useful.length > max ? `
-\u2026 ${useful.length - max} more nodes (pass max or package to narrow)` : "";
-  return `${automotive ? "" : "\u26A0 Not an Android Automotive build \u2014 results may not reflect the car.\n"}${useful.length} meaningful nodes (of ${nodes.length}); min touch target ${minDp}dp${small ? `; ${small} too small` : ""}
-${lines.join("\n")}${more}`;
-}
-function findNode(nodes, sel) {
-  if (sel.index !== void 0) {
-    return nodes[sel.index];
-  }
-  const eq = (a, b) => !!b && a.toLowerCase() === b.toLowerCase();
-  const has = (a, b) => !!b && a.toLowerCase().includes(b.toLowerCase());
-  const pick = (f) => nodes.filter(f).sort((x, y) => Number(y.clickable) - Number(x.clickable))[0];
-  return pick((n) => eq(n.id, sel.id) || eq(n.text, sel.text) || eq(n.desc, sel.desc)) ?? pick((n) => has(n.id, sel.id) || has(n.text, sel.text) || has(n.desc, sel.desc));
-}
-async function dumpUi(display) {
-  const d = display !== void 0 ? ` --display ${display}` : "";
-  await sh(`uiautomator dump${d} /sdcard/tg_ui.xml >/dev/null 2>&1 || uiautomator dump /sdcard/tg_ui.xml`, 3e4);
-  const r = await adb(["exec-out", "cat", "/sdcard/tg_ui.xml"]);
-  return parseUiXml(r.out);
-}
 function stamp(d = /* @__PURE__ */ new Date()) {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 var safe = (s) => s.replace(/[^A-Za-z0-9 _.-]+/g, "").trim().replace(/\s+/g, "_").slice(0, 60) || "step";
-async function screencap(file, display) {
-  const args = ["exec-out", "screencap", "-p"];
-  if (display !== void 0) {
-    args.splice(2, 0, "-d", String(display));
-  }
-  const r = await adb(args, { binary: true, timeoutMs: 3e4 });
-  if (r.code !== 0 || r.buf.length < 100) {
-    return false;
-  }
-  fs.writeFileSync(file, r.buf);
-  return true;
-}
 async function logSnippet(pkg, lines = 60) {
   let pidArg = "";
   if (pkg) {
@@ -716,8 +637,463 @@ function findApk(root, module = "app", test = false) {
   return found.sort((a, b) => b.t - a.t)[0]?.f;
 }
 
+// toolkit/png.ts
+import { deflateSync, inflateSync } from "zlib";
+var SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+function pngStart(buf) {
+  const i = buf.indexOf(SIG);
+  return i < 0 ? void 0 : buf.subarray(i);
+}
+function decodePng(buf) {
+  let w = 0, h = 0, ch = 0, bytes = 1;
+  const idat = [];
+  for (let p = 8; p + 8 <= buf.length; ) {
+    const len = buf.readUInt32BE(p);
+    const type = buf.toString("latin1", p + 4, p + 8);
+    const d = buf.subarray(p + 8, p + 8 + len);
+    if (type === "IHDR") {
+      w = d.readUInt32BE(0);
+      h = d.readUInt32BE(4);
+      ch = { 0: 1, 2: 3, 4: 2, 6: 4 }[d[9]] ?? 0;
+      bytes = d[8] / 8;
+      if (!ch || bytes !== 1 && bytes !== 2 || d[12]) {
+        throw new Error("unsupported PNG format");
+      }
+    } else if (type === "IDAT") {
+      idat.push(d);
+    } else if (type === "IEND") {
+      break;
+    }
+    p += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const bpp = ch * bytes, stride = w * bpp;
+  if (!w || raw.length < (stride + 1) * h) {
+    throw new Error("damaged PNG");
+  }
+  const px = new Uint8Array(w * h * 3);
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)];
+    const line = new Uint8Array(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? line[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+      let add = 0;
+      if (f === 1) {
+        add = a;
+      } else if (f === 2) {
+        add = b;
+      } else if (f === 3) {
+        add = a + b >> 1;
+      } else if (f === 4) {
+        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+        add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      line[i] += add;
+    }
+    for (let x = 0; x < w; x++) {
+      const s = x * bpp, t = (y * w + x) * 3;
+      px[t] = line[s];
+      px[t + 1] = line[ch >= 3 ? s + bytes : s];
+      px[t + 2] = line[ch >= 3 ? s + 2 * bytes : s];
+    }
+    prev = line;
+  }
+  return { w, h, px };
+}
+function encodePng(img) {
+  const stride = img.w * 3;
+  const raw = Buffer.alloc((stride + 1) * img.h);
+  for (let y = 0; y < img.h; y++) {
+    raw.set(img.px.subarray(y * stride, (y + 1) * stride), y * (stride + 1) + 1);
+  }
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(img.w, 0);
+  head.writeUInt32BE(img.h, 4);
+  head[8] = 8;
+  head[9] = 2;
+  return Buffer.concat([SIG, chunk("IHDR", head), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+var CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) {
+    c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+  }
+  return c >>> 0;
+});
+function chunk(type, data) {
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  let c = 4294967295;
+  for (const b of body) {
+    c = CRC[(c ^ b) & 255] ^ c >>> 8;
+  }
+  const out2 = Buffer.alloc(body.length + 8);
+  out2.writeUInt32BE(data.length, 0);
+  body.copy(out2, 4);
+  out2.writeUInt32BE((c ^ 4294967295) >>> 0, body.length + 4);
+  return out2;
+}
+function cropResize(src, box, w, h) {
+  const px = new Uint8Array(w * h * 3);
+  const sx = (box[2] - box[0]) / w, sy = (box[3] - box[1]) / h;
+  const at = (x, y, c) => src.px[(Math.min(src.h - 1, Math.max(0, y)) * src.w + Math.min(src.w - 1, Math.max(0, x))) * 3 + c];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = (y * w + x) * 3;
+      if (sx > 1 || sy > 1) {
+        const x0 = Math.floor(box[0] + x * sx), x1 = Math.max(x0 + 1, Math.floor(box[0] + (x + 1) * sx));
+        const y0 = Math.floor(box[1] + y * sy), y1 = Math.max(y0 + 1, Math.floor(box[1] + (y + 1) * sy));
+        const sum = [0, 0, 0];
+        const n = (x1 - x0) * (y1 - y0);
+        for (let j = y0; j < y1; j++) {
+          for (let i = x0; i < x1; i++) {
+            for (let c = 0; c < 3; c++) {
+              sum[c] += at(i, j, c);
+            }
+          }
+        }
+        for (let c = 0; c < 3; c++) {
+          px[t + c] = Math.round(sum[c] / n);
+        }
+      } else {
+        const fx = box[0] + (x + 0.5) * sx - 0.5, fy = box[1] + (y + 0.5) * sy - 0.5;
+        const x0 = Math.floor(fx), y0 = Math.floor(fy), dx = fx - x0, dy = fy - y0;
+        for (let c = 0; c < 3; c++) {
+          px[t + c] = Math.round((at(x0, y0, c) * (1 - dx) + at(x0 + 1, y0, c) * dx) * (1 - dy) + (at(x0, y0 + 1, c) * (1 - dx) + at(x0 + 1, y0 + 1, c) * dx) * dy);
+        }
+      }
+    }
+  }
+  return { w, h, px };
+}
+function isBlank(img) {
+  for (let i = 3; i < img.px.length; i++) {
+    if (Math.abs(img.px[i] - img.px[i % 3]) > 6) {
+      return false;
+    }
+  }
+  return true;
+}
+function compare(a, b) {
+  if (a.w !== b.w || a.h !== b.h) {
+    return { share: 1, box: [0, 0, b.w, b.h] };
+  }
+  let n = 0;
+  const box = [a.w, a.h, 0, 0];
+  for (let y = 0; y < a.h; y++) {
+    for (let x = 0; x < a.w; x++) {
+      const t = (y * a.w + x) * 3;
+      if (Math.max(Math.abs(a.px[t] - b.px[t]), Math.abs(a.px[t + 1] - b.px[t + 1]), Math.abs(a.px[t + 2] - b.px[t + 2])) > 24) {
+        n++;
+        box[0] = Math.min(box[0], x);
+        box[1] = Math.min(box[1], y);
+        box[2] = Math.max(box[2], x + 1);
+        box[3] = Math.max(box[3], y + 1);
+      }
+    }
+  }
+  return { share: n / (a.w * a.h), box: n ? box : void 0 };
+}
+
+// toolkit/ui.ts
+var ENT = { quot: '"', apos: "'", lt: "<", gt: ">", amp: "&" };
+var unesc = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => {
+  if (e[0] !== "#") {
+    return ENT[e] ?? m;
+  }
+  const c = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+  return c < 32 ? " " : c <= 1114111 ? String.fromCodePoint(c) : m;
+});
+function parseXml(xml) {
+  const root = { tag: "", a: {}, kids: [] };
+  const stack = [root];
+  for (const m of xml.matchAll(/<(\/?)([\w.$-]+)((?:\s+[\w:.-]+="[^"]*")*)\s*(\/?)>/g)) {
+    if (m[1]) {
+      if (stack.length > 1) {
+        stack.pop();
+      }
+      continue;
+    }
+    const node = { tag: m[2], a: {}, kids: [] };
+    for (const at of m[3].matchAll(/([\w:.-]+)="([^"]*)"/g)) {
+      node.a[at[1]] = unesc(at[2]);
+    }
+    stack[stack.length - 1].kids.push(node);
+    if (!m[4]) {
+      stack.push(node);
+    }
+  }
+  return root;
+}
+var on = (n, k) => n.a[k] === "true";
+var acts = (n) => ["clickable", "long-clickable", "checkable", "scrollable"].some((k) => on(n, k)) || /EditText$/.test(n.a.class ?? "");
+var actionable = (e) => e.flags.some((f) => /^(clickable|long-clickable|editable|checked|not checked|range)$/.test(f));
+var uniq2 = (l) => [...new Set(l.filter(Boolean))];
+var inside = (i, o) => i[0] >= o[0] && i[1] >= o[1] && i[2] <= o[2] && i[3] <= o[3];
+var holdsControls = (n) => n.kids.some((k) => acts(k) || holdsControls(k));
+function innerLabels(n) {
+  return n.kids.flatMap((k) => acts(k) ? [] : [(k.a["content-desc"] ?? "").trim(), (k.a.text ?? "").trim(), ...innerLabels(k)]);
+}
+function parseTree(xml, display = 0) {
+  let root = parseXml(xml);
+  const displays2 = root.kids.find((k) => k.tag === "displays");
+  if (displays2) {
+    const d = displays2.kids.find((k) => k.tag === "display" && k.a.id === String(display));
+    if (!d) {
+      return [];
+    }
+    root = d;
+  }
+  const els = [];
+  const walk = (n, area, window, button) => {
+    if (n.tag === "window") {
+      window = n.a.title ?? "";
+    }
+    if (n.a["visible-to-user"] === "false") {
+      return;
+    }
+    const m = (n.a.bounds ?? "").match(/^\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]$/);
+    if (m && n.tag === "node") {
+      let b = m.slice(1).map(Number);
+      if (area) {
+        b = [Math.max(b[0], area[0]), Math.max(b[1], area[1]), Math.min(b[2], area[2]), Math.min(b[3], area[3])];
+      }
+      if (b[0] >= b[2] || b[1] >= b[3]) {
+        return;
+      }
+      area = b;
+      const text = (n.a.text ?? "").trim(), desc = (n.a["content-desc"] ?? "").trim(), id = (n.a["resource-id"] ?? "").replace(/^.*:id\//, "");
+      const flags2 = ["clickable", "long-clickable", "scrollable", "selected", "focused", "password"].filter((k) => on(n, k));
+      if (on(n, "checkable")) {
+        flags2.push(on(n, "checked") ? "checked" : "not checked");
+      }
+      if (n.a.enabled === "false") {
+        flags2.push("disabled");
+      }
+      if (/EditText$/.test(n.a.class ?? "")) {
+        flags2.push("editable");
+      }
+      const range = /(SeekBar|ProgressBar|RatingBar)$/.test(n.a.class ?? "");
+      if (range) {
+        flags2.push("range");
+      }
+      const own = uniq2([desc, text]).join(" | ");
+      const repeated = !id && !acts(n) && !!own && uniq2([desc, text]).every((t) => button.split(" | ").includes(t));
+      if ((own || id || range || acts(n)) && !repeated) {
+        els.push({
+          n: els.length + 1,
+          cls: (n.a.class ?? "").split(".").pop() ?? "",
+          text,
+          desc,
+          id,
+          pkg: n.a.package ?? "",
+          window,
+          b,
+          flags: flags2,
+          label: own || (on(n, "clickable") ? uniq2(innerLabels(n)).join(" | ") : ""),
+          near: "",
+          alike: "",
+          part: !own && !range && !acts(n) && !!button || void 0
+        });
+        if (on(n, "clickable") && !own && !holdsControls(n)) {
+          button = els[els.length - 1].label;
+        }
+      }
+    }
+    n.kids.forEach((k) => walk(k, area, window, button));
+  };
+  walk(root, void 0, "", "");
+  tellApart(els);
+  return els;
+}
+function rowOf(els, e) {
+  const [x, y] = center(e);
+  const far = (t) => inside(e.b, t.b) ? 1e6 : Math.max(t.b[0] - x, x - t.b[2], 0);
+  return els.filter((t) => t !== e && t.label && t.window === e.window && t.b[1] <= y && y < t.b[3] && !inside(t.b, e.b) && (!actionable(t) || inside(e.b, t.b))).sort((p, q) => far(p) - far(q));
+}
+function tellApart(els) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const e of els.filter(actionable)) {
+    const k = [e.window, e.cls, e.id, e.label].join("\0");
+    groups.set(k, [...groups.get(k) ?? [], e]);
+  }
+  for (const group of groups.values()) {
+    for (const e of group) {
+      const [x, y] = center(e);
+      if (group.length > 1) {
+        const column = group.filter((t) => t.b[0] <= x && x < t.b[2]);
+        const same = [...column.length > 1 ? column : group].sort((p, q) => p.b[1] - q.b[1] || p.b[0] - q.b[0]);
+        e.alike = `${same.indexOf(e) + 1} of ${same.length}${column.length > 1 ? " in this column" : ""}`;
+      }
+      if (e.label && group.length === 1) {
+        continue;
+      }
+      e.near = uniq2(rowOf(els, e).slice(0, 2).map((t) => t.label)).join(" | ");
+    }
+  }
+}
+var center = (e) => [Math.floor((e.b[0] + e.b[2]) / 2), Math.floor((e.b[1] + e.b[3]) / 2)];
+function describe(e, density = 0) {
+  const cut = (s) => s.length > 80 ? `${s.slice(0, 80)}\u2026` : s;
+  const [x, y] = center(e);
+  const dp = (v) => Math.round(v * 160 / density);
+  const w = density ? dp(e.b[2] - e.b[0]) : 0, h = density ? dp(e.b[3] - e.b[1]) : 0;
+  return [
+    `[${e.n}]`,
+    e.cls || "View",
+    e.label && `"${cut(e.label)}"`,
+    e.id && `id=${e.id}`,
+    e.near && `beside "${cut(e.near)}"`,
+    e.alike && `(${e.alike})`,
+    e.flags.length ? `{${e.flags.join(", ")}}` : "",
+    `@(${x},${y})`,
+    density ? `${w}x${h}dp` : "",
+    density && e.flags.includes("clickable") && (w < 76 || h < 76) ? "\u26A0 <76dp" : ""
+  ].filter(Boolean).join(" ");
+}
+function formatTree(all, density, max, pkg) {
+  const els = all.filter((e) => !e.part && (!pkg || e.pkg === pkg));
+  const lines = [];
+  let window = "";
+  for (const e of els.slice(0, max)) {
+    const w = `${e.window ? `"${e.window}" ` : ""}${e.pkg}`;
+    if (w !== window) {
+      lines.push(`-- window ${w}`);
+      window = w;
+    }
+    lines.push(describe(e, density));
+  }
+  const small = els.filter((e) => describe(e, density).endsWith("\u26A0 <76dp")).length;
+  const unnamed = els.filter((e) => actionable(e) && !e.label && !e.id).length;
+  return [
+    `${els.length} elements${pkg ? ` of ${pkg} (${all.length} on the display)` : ""}${small ? `; ${small} touch targets under 76dp` : ""}${unnamed ? `; ${unnamed} actionable without a name` : ""}`,
+    ...lines,
+    els.length > max ? `\u2026 ${els.length - max} more (use --package or --max)` : ""
+  ].filter(Boolean).join("\n");
+}
+var FILE = "/data/local/tmp/aas_ui.xml";
+var TreeError = class extends Error {
+};
+async function readTree(display = 0) {
+  const dump = async (opt) => (await sh(`rm -f ${FILE}; uiautomator dump ${opt} ${FILE} >${FILE}.log 2>&1; cat ${FILE} 2>/dev/null || cat ${FILE}.log`, 4e4)).out;
+  let out2 = "";
+  for (let i = 0; i < 3; i++) {
+    out2 = await dump("--windows");
+    if (!out2.includes("<displays") || out2.includes("<hierarchy")) {
+      break;
+    }
+  }
+  if (!out2.includes("<displays") && !/idle/i.test(out2)) {
+    if (display) {
+      throw new TreeError(`No UI tree for display ${display}: this Android version only dumps the main display.`);
+    }
+    if (!out2.includes("<hierarchy")) {
+      out2 = await dump("");
+    }
+  }
+  if (!out2.includes("<hierarchy")) {
+    throw new TreeError(/idle/i.test(out2) ? "No UI tree: the screen never becomes idle (animation, video, map). See references/ui-tree.md of the skill android-ui-automation." : `No UI tree: ${out2.trim().slice(0, 300) || "no answer from uiautomator"}`);
+  }
+  const shown = [...out2.matchAll(/<display id="(\d+)"/g)].map((m) => Number(m[1]));
+  if (shown.length && !shown.includes(display)) {
+    throw new TreeError(`No window in the UI tree of display ${display}. Displays with windows: ${shown.join(", ")} (use --display).`);
+  }
+  return parseTree(out2.slice(out2.indexOf("<")), display);
+}
+function select(els, s) {
+  const low = (v) => v.toLowerCase().replace(/\s+/g, " ").trim();
+  const tests = [
+    (a, b) => a === b,
+    // Whole words only: "Station 1" is not "Station 16".
+    (a, b) => {
+      for (let i = a.indexOf(b); b && i >= 0; i = a.indexOf(b, i + 1)) {
+        if (!/[\p{L}\p{N}_]{2}/u.test(a.slice(Math.max(0, i - 1), i + 1)) && !/[\p{L}\p{N}_]{2}/u.test(a.slice(i + b.length - 1, i + b.length + 1))) {
+          return true;
+        }
+      }
+      return false;
+    }
+  ];
+  let hits = [];
+  for (const t of tests) {
+    hits = els.filter((e) => (!s.pkg || e.pkg === s.pkg) && (s.id === void 0 || t(low(e.id), low(s.id))) && (s.text === void 0 || t(low(e.text), low(s.text)) || t(low(e.label), low(s.text)) || e.label.includes(" | ") && e.label.split(" | ").some((p) => t(low(p), low(s.text)))) && (s.desc === void 0 || t(low(e.desc), low(s.desc))));
+    if (hits.length) {
+      break;
+    }
+  }
+  hits = hits.filter((e) => !hits.some((o) => o !== e && actionable(o) && !actionable(e) && inside(e.b, o.b)));
+  if (s.near !== void 0) {
+    const is = (r, t) => !!r && r.label.split(" | ").some((p) => t(low(p), low(s.near)));
+    const found = tests.map((t) => hits.filter((e) => rowOf(els, e).some((r) => is(r, t)))).findIndex((l) => l.length);
+    if (found < 0) {
+      return [];
+    }
+    hits = hits.filter((e) => rowOf(els, e).some((r) => is(r, tests[found])));
+    const closest = hits.filter((e) => is(rowOf(els, e)[0], tests[found]));
+    if (closest.length) {
+      hits = closest;
+    }
+  }
+  if (s.nth !== void 0) {
+    const e = [...hits].sort((p, q) => p.b[1] - q.b[1] || p.b[0] - q.b[0])[s.nth - 1];
+    return e ? [e] : [];
+  }
+  return hits;
+}
+function changes(a, b) {
+  const key = (e) => [e.pkg, e.cls, e.id, e.label, e.label ? "" : e.near, e.flags.filter((f) => f !== "focused").join(",")].join("\0");
+  const minus = (p, q) => {
+    const left = q.map(key);
+    return p.filter((e) => {
+      const i = left.indexOf(key(e));
+      if (i < 0) {
+        return true;
+      }
+      left.splice(i, 1);
+      return false;
+    });
+  };
+  const cut = (l) => l.length > 12 ? [...l.slice(0, 12), `\u2026 ${l.length - 12} more`] : l;
+  return [...cut(minus(a, b).map((e) => `- ${describe(e)}`)), ...cut(minus(b, a).map((e) => `+ ${describe(e)}`))];
+}
+async function displays() {
+  return parseDisplays((await sh("dumpsys display")).out);
+}
+function parseDisplays(out2) {
+  const found = /* @__PURE__ */ new Map();
+  for (const m of out2.matchAll(/mBaseDisplayInfo=DisplayInfo\{"([^"]*?)(?:, displayId (\d+))?"(.*)/g)) {
+    const rest = m[3];
+    const id = Number(m[2] ?? rest.match(/displayId (\d+)/)?.[1] ?? NaN);
+    const unique = rest.match(/uniqueId "([^"]*)"/)?.[1] ?? "";
+    const size = rest.match(/real (\d+) x (\d+)/);
+    if (!Number.isNaN(id)) {
+      found.set(id, { id, unique, physical: unique.match(/^local:(\d+)$/)?.[1], size: size ? `${size[1]}x${size[2]}` : "?", name: m[1] });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.id - b.id);
+}
+async function screenshot(display = 0) {
+  const args = ["exec-out", "screencap", "-p"];
+  if (display) {
+    const d = (await displays()).find((x) => x.id === display);
+    if (!d) {
+      throw new Error(`There is no display ${display}. Run: aas-tools device displays`);
+    }
+    if (!d.physical) {
+      throw new Error(`Display ${display} is virtual (${d.unique}); screencap cannot read it. Use the UI tree: ui-dump --display ${display}`);
+    }
+    args.push("-d", d.physical);
+  }
+  const r = await adb(args, { binary: true, timeoutMs: 3e4 });
+  const png = pngStart(r.buf);
+  if (!png) {
+    throw new Error(`No screenshot: ${(r.buf.toString("utf8").trim() || r.out).slice(0, 300) || "no answer from screencap"}`);
+  }
+  return { img: decodePng(png), png };
+}
+
 // toolkit/aas-tools.ts
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 var cwd = process.cwd();
 var stateDir = path2.join(cwd, ".aas");
 var statePath = (f) => path2.join(stateDir, f);
@@ -736,6 +1112,7 @@ var argv = process.argv.slice(2);
 var cmd = argv.shift() ?? "help";
 var flags = {};
 var pos = [];
+var SWITCHES = /* @__PURE__ */ new Set(["diff", "long", "gone", "log", "test", "no-grant"]);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === "--") {
@@ -746,7 +1123,7 @@ for (let i = 0; i < argv.length; i++) {
     const [k, v] = a.slice(2).split("=", 2);
     if (v !== void 0) {
       flags[k] = v;
-    } else if (argv[i + 1] !== void 0 && !argv[i + 1].startsWith("--")) {
+    } else if (!SWITCHES.has(k) && argv[i + 1] !== void 0 && !argv[i + 1].startsWith("--")) {
       flags[k] = argv[++i];
     } else {
       flags[k] = true;
@@ -844,15 +1221,23 @@ Code & logs
 Head unit / board (adb)
   device connect <ip[:port]>                      adb connect and remember the board (.aas/device.json)
   device info                                     Model, Android version, automotive?, displays, current user
+  device displays                                 Logical number (for --display), size and name of every display
   device launch <package> [activity] [--display n]
   device stop <package>
-  device tap (--id <id> | --text <t> | --desc <d> | --index <n> | <x> <y>) [--display n]
+  device tap <selector> [--long] [--diff]         Refuses when several elements match. --diff prints what changed
+  device tap <x> <y> [--diff]                     Device pixels
+  device wait-for <selector> [--gone] [--timeout 10]
+  device scroll-to <selector> [--in <id>] [--dir down|up|left|right]
   device text <text>  |  device key <KEYCODE_\u2026>  |  device swipe <x1> <y1> <x2> <y2> [ms]
   device back | home | wait <ms>
+     <selector> = --text <t> | --id <id> | --desc <d>  [--near <text in the same row>] [--nth <n>] [--package <pkg>]  or --index <n> from ui-dump
   device instrument <testPackage> [--class <fqcn[#method]>] [--runner <runner>]
   device shell -- <read-only command>
   install-apk [--module app] [--test] [--apk <path>] [--no-grant]
-  ui-dump [--package <pkg>] [--max 80] [--display n]  Compact screen list, \u26A0 touch targets < 76 dp
+  ui-dump [--package <pkg>] [--max 80] [--display n]
+                                                  Screen list with states, windows, names of icons' rows, \u26A0 touch targets < 76 dp
+  screenshot [file.png] [--display n] [--region <x1,y1,x2,y2>]
+                                                  PNG in device pixels; --region enlarges a part, e.g. an icon without a name
 
 Evidence
   evidence start <name> [--figma <url>]
@@ -962,22 +1347,124 @@ ${r.out.slice(-800)}`}`);
       return;
     }
     case "ui-dump": {
-      const display = num("display");
-      const [nodes, info] = await Promise.all([dumpUi(display), deviceInfo()]);
-      if (!nodes.length) {
-        return out("UI dump is empty (screen off, secure window or uiautomator busy). Wait 1 s and retry.");
+      const [els, info] = await Promise.all([readTree(num("display")), deviceInfo()]);
+      if (num("display")) {
+        const d = (await sh(`wm density -d ${num("display")}`)).out.match(/(?:Override|Physical) density: (\d+)/g)?.pop()?.split(": ")[1];
+        if (d) {
+          info.density = Number(d);
+        }
       }
-      return out(formatUi(nodes, info.density, info.automotive, num("max") ?? 80, flag("package")));
+      if (!els.length) {
+        fail(`The UI tree of display ${num("display") ?? 0} is empty (screen off, secure window or wrong display). Try: device displays, screenshot`);
+      }
+      writeJson("ui.json", els);
+      if (flag("package") && !els.some((e) => e.pkg === flag("package"))) {
+        return out(`Nothing of ${flag("package")} is on the display. Shown now: ${[...new Set(els.map((e) => e.pkg))].join(", ")}`);
+      }
+      return out(`${info.automotive ? "" : "\u26A0 Not an Android Automotive build \u2014 results may not reflect the car.\n"}${formatTree(els, info.density, num("max") ?? 80, flag("package"))}`);
     }
+    case "screenshot":
+      return screenshotCmd();
     case "evidence":
       return evidenceCmd();
     default:
       fail(`Unknown command "${cmd}". Run: aas-tools help`);
   }
 }
+var numbers = (s, n, usage) => {
+  const v = s.split(/[,x ]+/).map(Number);
+  if (v.length !== n || v.some((x) => !Number.isFinite(x))) {
+    fail(`"${s}" is not valid, use ${usage}`);
+  }
+  return v;
+};
+async function screenshotCmd() {
+  const display = num("display") ?? 0;
+  const { img, png } = await screenshot(display);
+  const full = [0, 0, img.w, img.h];
+  let region = full;
+  if (flag("region")) {
+    const [a, b, c, d] = numbers(flag("region"), 4, "--region x1,y1,x2,y2 in device pixels").map(Math.round);
+    region = [Math.max(0, a), Math.max(0, b), Math.min(img.w, c), Math.min(img.h, d)];
+    if (region[2] - region[0] < 8 || region[3] - region[1] < 8) {
+      fail(`--region is outside the screen (${img.w}x${img.h}) or too small`);
+    }
+  }
+  const rw = region[2] - region[0], rh = region[3] - region[1];
+  const scale = Math.min(1280 / Math.max(rw, rh), 6);
+  const data = region === full ? png : encodePng(cropResize(img, region, Math.max(1, Math.round(rw * scale)), Math.max(1, Math.round(rh * scale))));
+  const file = path2.resolve(cwd, pos[0] ?? path2.join(".aas", "screens", `${stamp()}.png`));
+  fs2.mkdirSync(path2.dirname(file), { recursive: true });
+  fs2.writeFileSync(file, data);
+  out([
+    `${path2.relative(cwd, file)}  ${region === full ? `${img.w}x${img.h}` : `area ${region.join(",")} of ${img.w}x${img.h}, enlarged ${scale.toFixed(1)}x`}${display ? ` on display ${display}` : ""}`,
+    isBlank(img) ? "\u26A0 The whole picture has one colour: secure window (FLAG_SECURE), screen off, or nothing drawn yet." : ""
+  ].filter(Boolean).join("\n"));
+}
+var selector = () => ({ id: flag("id"), text: flag("text"), desc: flag("desc"), near: flag("near"), pkg: flag("package"), nth: num("nth") });
+var hasSelector = (s) => s.id !== void 0 || s.text !== void 0 || s.desc !== void 0 || s.near !== void 0;
+var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function byIndex(els, n) {
+  const old = readJson("ui.json", []).find((e2) => e2.n === n);
+  if (!old) {
+    fail(`There is no element ${n} in the last ui-dump. Run ui-dump first.`);
+  }
+  const same = els.filter((e2) => e2.label === old.label && e2.id === old.id && e2.cls === old.cls && e2.near === old.near);
+  const e = same.find((x) => x.b.join() === old.b.join()) ?? (same.length === 1 ? same[0] : void 0);
+  if (!e) {
+    fail(`The screen changed since the last ui-dump, element ${n} is not there any more. Run ui-dump again.`);
+  }
+  return e;
+}
+function one(els, sel) {
+  let hits = select(els, sel);
+  const usable = hits.filter(actionable);
+  if (hits.length > 1 && usable.length === 1) {
+    hits = usable;
+  }
+  if (!hits.length) {
+    fail("No element matches. Run ui-dump; if it is visible but not in the tree, see references/ui-tree.md of the skill android-ui-automation.");
+  }
+  if (hits.length > 1) {
+    fail(`${hits.length} elements match, nothing was tapped. Add --near "<text in the same row>" or --nth <n>:
+${hits.slice(0, 12).map((e) => describe(e)).join("\n")}`);
+  }
+  return hits[0];
+}
+async function look(display) {
+  const l = {};
+  try {
+    l.els = await readTree(display);
+  } catch (e) {
+    if (!(e instanceof TreeError)) {
+      throw e;
+    }
+  }
+  try {
+    l.img = (await screenshot(display)).img;
+  } catch {
+  }
+  return l;
+}
+function reportChange(a, b) {
+  const l = [];
+  if (a.els && b.els) {
+    const c = changes(a.els, b.els);
+    l.push(c.length ? `tree changed:
+${c.join("\n")}` : "tree: no change");
+  } else {
+    l.push("tree: not available");
+  }
+  if (a.img && b.img) {
+    const d = compare(a.img, b.img);
+    l.push(d.box ? `picture: ${(d.share * 100).toFixed(d.share < 0.01 ? 2 : 0)}% changed, inside ${d.box.join(",")}` : "picture: no change");
+  }
+  return l.join("\n");
+}
 async function deviceCmd() {
   const action = pos.shift();
   const display = num("display");
+  const D = display !== void 0 ? `-d ${display} ` : "";
   switch (action) {
     case "connect": {
       const host = pos[0] ?? fail("usage: device connect <ip[:port]>");
@@ -1012,42 +1499,110 @@ ${disp.out}`);
     case "stop":
       await sh(`am force-stop ${pos[0]}`);
       return out(`stopped ${pos[0]}`);
+    case "displays":
+      return out((await displays()).map((d) => `${d.id}: ${d.name} ${d.size}${d.physical ? "" : ` (virtual, no screenshot: ${d.unique})`}`).join("\n") || "none found");
     case "tap": {
-      let x = pos[0] !== void 0 ? Number(pos[0]) : void 0;
-      let y = pos[1] !== void 0 ? Number(pos[1]) : void 0;
-      let what = `(${x},${y})`;
-      if (x === void 0 || y === void 0) {
-        const nodes = await dumpUi(display);
-        const n = findNode(nodes, { id: flag("id"), text: flag("text"), desc: flag("desc"), index: num("index") });
-        if (!n) {
-          fail("No node matches. Run: aas-tools ui-dump");
-        }
-        x = Math.round((n.b[0] + n.b[2]) / 2);
-        y = Math.round((n.b[1] + n.b[3]) / 2);
-        what = `[${n.idx}] ${n.cls} "${n.text || n.desc || n.id}" @(${x},${y})`;
+      const sel = selector(), index = num("index");
+      const before = flags.diff ? await look(display ?? 0) : void 0;
+      let x, y, what;
+      if (index !== void 0 || hasSelector(sel)) {
+        const els = before?.els ?? await readTree(display);
+        const e = index !== void 0 ? byIndex(els, index) : one(els, sel);
+        [x, y] = center(e);
+        what = `${describe(e)}${e.flags.includes("disabled") ? " \u26A0 it is disabled" : ""}`;
+      } else {
+        [x, y] = numbers(pos.join(" "), 2, "device tap <x> <y>, or a selector such as --text");
+        what = `(${x},${y})`;
       }
-      const r = await sh(`input ${display !== void 0 ? `-d ${display} ` : ""}tap ${x} ${y}`);
-      return out(r.code === 0 ? `tapped ${what}` : `tap failed: ${r.out}`);
+      const r = await sh(flags.long ? `input ${D}swipe ${x} ${y} ${x} ${y} 1000` : `input ${D}tap ${x} ${y}`);
+      if (r.code !== 0 || /Error|Exception/.test(r.out)) {
+        fail(`tap failed: ${r.out.slice(0, 400)}`);
+      }
+      out(`${flags.long ? "long-pressed" : "tapped"} ${what}`);
+      if (before) {
+        await sleep(700);
+        out(reportChange(before, await look(display ?? 0)));
+      }
+      return;
+    }
+    case "wait-for": {
+      const sel = selector(), end = Date.now() + (num("timeout") ?? 10) * 1e3;
+      if (!hasSelector(sel)) {
+        fail("usage: device wait-for --text <t> | --id <id> | --desc <d> [--gone] [--timeout sec]");
+      }
+      let last = "";
+      for (; ; ) {
+        try {
+          const hits = select(await readTree(display), sel);
+          last = "";
+          if (!!hits.length !== !!flags.gone) {
+            return out(flags.gone ? "gone" : describe(hits[0]));
+          }
+        } catch (e) {
+          if (!(e instanceof TreeError)) {
+            throw e;
+          }
+          last = e.message;
+        }
+        if (Date.now() > end) {
+          return fail(`Timeout: ${flags.gone ? "still there" : "not found"}. ${last}`);
+        }
+        await sleep(300);
+      }
+    }
+    case "scroll-to": {
+      const sel = selector(), dir = flag("dir") ?? "down";
+      if (!hasSelector(sel) || !["down", "up", "left", "right"].includes(dir)) {
+        fail("usage: device scroll-to --text <t> [--in <id>] [--dir down|up|left|right]");
+      }
+      let seen = "";
+      for (let i = 0; i < 40; i++) {
+        const els = await readTree(display);
+        const hit = select(els, sel)[0];
+        if (hit) {
+          return out(`${describe(hit)}${i ? ` after ${i} swipes` : ""}`);
+        }
+        const now = JSON.stringify(els.map((e) => [e.label, e.b]));
+        if (now === seen) {
+          return fail(`Not found, the end was reached after ${i - 1} swipes. Try --dir ${dir === "down" ? "up" : "down"}.`);
+        }
+        seen = now;
+        const area = (e) => (e.b[2] - e.b[0]) * (e.b[3] - e.b[1]);
+        const box = els.filter((e) => flag("in") ? e.id === flag("in") : e.flags.includes("scrollable") && (!sel.pkg || e.pkg === sel.pkg)).sort((a, b) => area(b) - area(a))[0];
+        if (!box) {
+          return fail(`Not found, and there is ${flag("in") ? `no element with id ${flag("in")}` : "nothing scrollable in the tree"}.`);
+        }
+        const [x1, y1, x2, y2] = box.b, [cx, cy] = center(box);
+        const vertical = dir === "down" || dir === "up", size = vertical ? y2 - y1 : x2 - x1;
+        const step = Math.round(size * 0.3) * (dir === "down" || dir === "right" ? 1 : -1);
+        const p = vertical ? [cx, cy + step, cx, cy - step] : [cx + step, cy, cx - step, cy];
+        await sh(`input ${display !== void 0 ? `-d ${display} ` : ""}swipe ${p.join(" ")} 600`);
+        await sleep(400);
+      }
+      return fail("Not found after 40 swipes.");
     }
     case "text": {
-      const t = pos.join(" ").replace(/ /g, "%s").replace(/(["'`\\$&|;<>()])/g, "\\$1");
-      await sh(`input text "${t}"`);
-      return out(`typed ${JSON.stringify(pos.join(" "))}`);
+      const t = pos.join(" ");
+      if (!/^[\x20-\x7e]*$/.test(t)) {
+        fail("adb can only type ASCII letters. Type other text by hand or with a test keyboard.");
+      }
+      await sh(`input ${D}text '${t.replace(/ /g, "%s").replace(/'/g, `'\\''`)}'`);
+      return out(`typed ${JSON.stringify(t)}`);
     }
     case "key":
-      await sh(`input keyevent ${pos[0] ?? "KEYCODE_ENTER"}`);
+      await sh(`input ${D}keyevent ${pos[0] ?? "KEYCODE_ENTER"}`);
       return out(`key ${pos[0]}`);
     case "swipe":
-      await sh(`input swipe ${pos.slice(0, 4).join(" ")} ${pos[4] ?? 300}`);
+      await sh(`input ${D}swipe ${pos.slice(0, 4).join(" ")} ${pos[4] ?? 300}`);
       return out("swiped");
     case "back":
-      await sh("input keyevent KEYCODE_BACK");
+      await sh(`input ${D}keyevent KEYCODE_BACK`);
       return out("back");
     case "home":
-      await sh("input keyevent KEYCODE_HOME");
+      await sh(`input ${D}keyevent KEYCODE_HOME`);
       return out("home");
     case "wait":
-      await new Promise((r) => setTimeout(r, Math.min(Number(pos[0] ?? 1e3), 3e4)));
+      await sleep(Math.min(Number(pos[0] ?? 1e3), 3e4));
       return out(`waited ${pos[0] ?? 1e3}ms`);
     case "instrument": {
       const pkg = pos[0] ?? fail("usage: device instrument <testPackage> [--class fqcn]");
@@ -1095,7 +1650,14 @@ async function evidenceCmd() {
     const n = ev.steps.length + 1;
     const result = flag("result") ?? "info";
     const shot = `${String(n).padStart(2, "0")}_${safe(title)}.png`;
-    const ok = await screencap(path2.join(ev.dir, shot), num("display"));
+    let ok = true;
+    try {
+      fs2.writeFileSync(path2.join(ev.dir, shot), (await screenshot(num("display"))).png);
+    } catch (e) {
+      ok = false;
+      process.stderr.write(`${e.message}
+`);
+    }
     const log = flags.log || result === "fail" ? await logSnippet(flag("package")) : void 0;
     ev.steps.push({ n, title, result, note: flag("note"), shot: ok ? shot : void 0, log, time: stamp() });
     writeJson("evidence-run.json", ev);
@@ -1112,4 +1674,4 @@ ${path2.relative(cwd, files.html)}`);
   }
   fail("usage: evidence start <name> | capture <title> [--result pass|fail] | finish");
 }
-main().catch((e) => fail(String(e?.stack ?? e)));
+main().catch((e) => fail(e instanceof TreeError ? e.message : String(e?.stack ?? e)));

@@ -7,7 +7,7 @@
 [English](README.md) · **Tiếng Việt**
 
 ![npm](https://img.shields.io/badge/npm-automotive--android--skills-cb3837?logo=npm)
-![skills](https://img.shields.io/badge/skills-20-2563eb)
+![skills](https://img.shields.io/badge/skills-21-2563eb)
 ![agents](https://img.shields.io/badge/agents-Claude%20Code%20%7C%20Copilot%20%7C%20Codex%20%7C%20Cursor%20%7C%20Gemini%20%7C%20custom-6b7280)
 ![license](https://img.shields.io/badge/license-MIT-16a34a)
 
@@ -65,6 +65,7 @@ Lệnh khác: `list` · `doctor` (Node, adb, head unit đang nối, skill đã c
 | `figma-to-compose` · `design-tokens-sync` | Figma → Compose · biến Figma → theme |
 | `ui-accessibility-check` · `compose-ui-testing` | Checklist a11y trên xe · mẫu test Compose |
 | `device-test-evidence` | Cài, test trên head unit, ảnh chụp evidence |
+| `android-ui-automation` | Đọc UI tree (View và Compose), phân biệt icon giống nhau, bấm và kiểm tra kết quả, nhiều màn hình, viết test UI Automator |
 | `figma-compose-tdd` | Figma → UX spec → test Compose (duyệt rồi khoá) → implement đến khi xanh → báo cáo Robot Framework → so pixel với Figma → báo cáo |
 | `aaos-toolkit` | CLI mà các skill trên dùng (luôn được cài) |
 
@@ -92,6 +93,8 @@ node .aas/aas-tools.mjs run -- ./gradlew :app:assembleDebug
 node .aas/aas-tools.mjs device connect 192.168.1.50
 node .aas/aas-tools.mjs install-apk --module app
 node .aas/aas-tools.mjs ui-dump --package com.acme.hvac
+node .aas/aas-tools.mjs device tap --desc "Raise temperature" --near "68°" --diff
+node .aas/aas-tools.mjs screenshot shot.png
 node .aas/aas-tools.mjs device instrument com.acme.hvac.test --class com.acme.HvacScreenTest
 node .aas/aas-tools.mjs evidence start "HVAC" && node .aas/aas-tools.mjs evidence capture "Fan up" --result pass && node .aas/aas-tools.mjs evidence finish
 ```

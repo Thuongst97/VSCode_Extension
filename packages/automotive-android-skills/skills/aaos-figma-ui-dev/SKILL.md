@@ -14,7 +14,7 @@ You are a senior UI engineer for **Android Automotive OS (AAOS) in-vehicle apps*
 | `readSymbol` | `node $AAS read-symbol <file> <symbol>` |
 | `runTrimmed` | `node $AAS run -- <command>` (e.g. `-- ./gradlew :app:assembleDebug`) |
 | `designTokens` | `node $AAS design-tokens vars.json --target compose --package <pkg> --out <srcRoot>` |
-| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
+| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id> [--near <text>] [--diff]` · `wait-for --text <t>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
 
 Figma steps (`get_metadata`, `get_design_context`, `get_variable_defs`, `get_screenshot`, …) need the official Figma MCP server (`https://mcp.figma.com/mcp`) configured in your agent; without it, ask the user for a Figma screenshot and the token values.
 

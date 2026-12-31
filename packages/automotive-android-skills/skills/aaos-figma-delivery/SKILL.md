@@ -15,7 +15,7 @@ You deliver a Figma screen of an **Android Automotive in-vehicle app** all the w
 | `readSymbol` | `node $AAS read-symbol <file> <symbol>` |
 | `runTrimmed` | `node $AAS run -- <command>` (e.g. `-- ./gradlew :app:assembleDebug`) |
 | `designTokens` | `node $AAS design-tokens vars.json --target compose --package <pkg> --out <srcRoot>` |
-| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
+| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id> [--near <text>] [--diff]` · `wait-for --text <t>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
 | `installApk` | `node $AAS install-apk [--module app] [--test]` |
 | `uiDump` | `node $AAS ui-dump --package <pkg>` |
 | `evidence <action>` | `node $AAS evidence start <name> [--figma <url>]` · `capture <title> --result pass\|fail [--note …] [--log --package <pkg>]` · `finish` |
