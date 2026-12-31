@@ -1,6 +1,6 @@
 ---
 name: figma-compose-tdd
-description: Build an Android Jetpack Compose screen, feature or app test-first from a Figma design. Reads Figma, writes a UX spec and plan, writes Compose UI tests, stops for the owner to approve and lock them, implements until green, runs the tests through Robot Framework, diffs the UI against Figma and writes a report. Use when the user wants a Figma design delivered test-first (TDD) with approved tests, a Robot Framework report and a UI check against Figma; for a quick screen implementation use figma-to-compose instead.
+description: Build an Android Jetpack Compose screen, feature or app test-first from a Figma design. Reads Figma, writes a UX spec and plan, writes Compose UI tests, stops for the owner to approve and lock them, implements until green, runs the tests through Robot Framework, checks the UI against Figma (with UI Match when the repository has it) and writes a report. Also use it to check an already implemented screen against Figma with ui-match. Use when the user wants a Figma design delivered test-first (TDD) with approved tests, a Robot Framework report and a UI check against Figma; for a quick screen implementation use figma-to-compose instead.
 argument-hint: <Figma URL> [module, package]
 license: MIT
 ---
@@ -12,7 +12,7 @@ reviews and **locks** them; then the app is implemented until every locked test 
 Robot Framework engine and the screens match Figma. **Done = all locked tests green + UI diff under
 the threshold + the owner's final review.**
 
-<!-- figma-compose-tdd v1.1.0 (automotive-android-skills) -->
+<!-- figma-compose-tdd v1.2.0 (automotive-android-skills) -->
 
 Run every command from the repository root. `SKILL_DIR` below is the folder that holds this
 SKILL.md: `.github/skills/figma-compose-tdd` for GitHub Copilot (personal install:
@@ -29,6 +29,14 @@ points to them; they are short. Ask before running commands only where your tool
 | 4 Implement (green) | app code, lock check OK, Robot report | no |
 | 5 Verify UI | `ui-diff/report.md` + diff images | no |
 | 6 Report | `<doc>/RESULTS.md`, PR | **yes: final review** |
+
+## With UI Match
+
+If `ui-match/screens.yaml` exists, or the user asks for UI Match, read
+[ui-match.md](./references/ui-match.md) and follow its loop. It replaces the Figma reading in Phase 1,
+the tag file in Phase 2, and all of Phase 5. Phases 2 to 4 still apply to **behaviour** tests (taps,
+state changes), with the same human gate and lock; UI Match tests only check how a screen looks. For a
+screen that is already implemented, go straight to `ui-match run`: a report, no code changes.
 
 ## Phase 0: Setup
 
