@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 PKG = pathlib.Path(__file__).resolve().parents[1]
 OUT = PKG / 'skills'
 # Skills maintained directly in this package (with scripts/templates), not generated: never deleted.
-KEEP = {'aaos-toolkit', 'figma-compose-tdd'}
+KEEP = {'aaos-toolkit', 'figma-compose-tdd', 'android-ui-automation'}
 
 AGENTS = {  # agent file -> (skill name, when-to-use sentence)
   'agents/lean.agent.md': ('lean-coding', 'Use for any coding task where tokens/context must stay small: read only needed ranges, trimmed logs and builds, short answers.'),
@@ -34,7 +34,7 @@ TOOL_ROWS = {
   'readSymbol': '`readSymbol` | `node $AAS read-symbol <file> <symbol>`',
   'runTrimmed': '`runTrimmed` | `node $AAS run -- <command>` (e.g. `-- ./gradlew :app:assembleDebug`)',
   'designTokens': '`designTokens` | `node $AAS design-tokens vars.json --target compose --package <pkg> --out <srcRoot>`',
-  'device': '`device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>`',
+  'device': '`device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id> [--near <text>] [--diff]` · `wait-for --text <t>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>`',
   'installApk': '`installApk` | `node $AAS install-apk [--module app] [--test]`',
   'uiDump': '`uiDump` | `node $AAS ui-dump --package <pkg>`',
   'evidence': '`evidence <action>` | `node $AAS evidence start <name> [--figma <url>]` · `capture <title> --result pass\\|fail [--note …] [--log --package <pkg>]` · `finish`',

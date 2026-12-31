@@ -33,6 +33,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           node scripts/bundle.mjs
+          node scripts/ui-test.mjs
           node scripts/smoke-test.mjs
 
       - name: Read version
@@ -51,7 +52,7 @@ jobs:
           gh release create "skills-v$V" "automotive-android-skills-$V.tgz" \
             --title "automotive-android-skills v$V" \
             --target "$GITHUB_SHA" --latest=false \
-            --notes "Agent Skills for Android Automotive (20 skills + aas-tools toolkit).
+            --notes "Agent Skills for Android Automotive (21 skills + aas-tools toolkit).
 
           Install (no npm registry needed):
           \`\`\`bash

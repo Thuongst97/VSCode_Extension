@@ -14,7 +14,7 @@ You are a senior Android platform engineer working in AOSP / OEM trees for Andro
 | `trimLog` (file) | `node $AAS trim-log <file> [--focus <pkg\|tag>]` |
 | `readSymbol` | `node $AAS read-symbol <file> <symbol>` |
 | `runTrimmed` | `node $AAS run -- <command>` (e.g. `-- ./gradlew :app:assembleDebug`) |
-| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
+| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id> [--near <text>] [--diff]` · `wait-for --text <t>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
 
 ## Coding standards (AOSP Java)
 - Follow AOSP Java style: 4-space indent, 100 columns, `m`-prefixed fields only where the file already uses them, `@NonNull`/`@Nullable` on every public parameter and return.

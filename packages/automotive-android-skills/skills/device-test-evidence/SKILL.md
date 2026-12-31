@@ -10,7 +10,7 @@ description: "Install an in-vehicle app on an Android Automotive head unit / boa
 | Step name used below | Command |
 |---|---|
 | `runTrimmed` | `node $AAS run -- <command>` (e.g. `-- ./gradlew :app:assembleDebug`) |
-| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
+| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id> [--near <text>] [--diff]` · `wait-for --text <t>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
 | `installApk` | `node $AAS install-apk [--module app] [--test]` |
 | `uiDump` | `node $AAS ui-dump --package <pkg>` |
 | `evidence <action>` | `node $AAS evidence start <name> [--figma <url>]` · `capture <title> --result pass\|fail [--note …] [--log --package <pkg>]` · `finish` |

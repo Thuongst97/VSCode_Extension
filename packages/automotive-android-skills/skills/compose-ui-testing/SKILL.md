@@ -9,7 +9,7 @@ description: "Patterns for Jetpack Compose UI tests of Android Automotive in-veh
 
 | Step name used below | Command |
 |---|---|
-| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
+| `device <action>` | `node $AAS device connect <ip>` · `launch <pkg> [activity]` · `tap --id <id> [--near <text>] [--diff]` · `wait-for --text <t>` · `text <t>` · `key <KEYCODE>` · `swipe` · `back` · `instrument <testPkg> --class <fqcn>` · `shell -- <cmd>` |
 
 **Setup**
 - JVM: `@RunWith(AndroidJUnit4::class)` + Robolectric + `@get:Rule val rule = createComposeRule()`; `testImplementation("androidx.compose.ui:ui-test-junit4")`, `debugImplementation("androidx.compose.ui:ui-test-manifest")`.

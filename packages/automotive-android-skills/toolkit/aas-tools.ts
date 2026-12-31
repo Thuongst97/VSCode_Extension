@@ -11,9 +11,11 @@ import { isLogLine, trimLog, LogKind } from '../../../src/logTrimmer';
 import { parseTokens, generate, TokenTarget } from '../../../src/designTokens';
 import { findSymbol } from '../../../src/symbols';
 import {
-  adb, sh, deviceInfo, dumpUi, formatUi, findNode, summarizeInstrument, findApk, configureAdb, defaultAdbPath,
-  Run, stamp, safe, screencap, logSnippet, writeReport,
+  adb, sh, deviceInfo, summarizeInstrument, findApk, configureAdb, defaultAdbPath,
+  Run, stamp, safe, logSnippet, writeReport,
 } from '../../../src/adbCore';
+import { actionable, Bounds, center, changes, describe, displays, El, formatTree, readTree, screenshot, select, Selector, TreeError } from './ui';
+import { compare, cropResize, encodePng, Img, isBlank } from './png';
 
 declare const __VERSION__: string;
 const VERSION = __VERSION__;
@@ -28,12 +30,13 @@ const argv = process.argv.slice(2);
 const cmd = argv.shift() ?? 'help';
 const flags: Record<string, string | boolean> = {};
 const pos: string[] = [];
+const SWITCHES = new Set(['diff', 'long', 'gone', 'log', 'test', 'no-grant']); // never take a value
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--') { pos.push(...argv.slice(i + 1)); break; }
   if (a.startsWith('--')) {
     const [k, v] = a.slice(2).split('=', 2);
-    if (v !== undefined) { flags[k] = v; } else if (argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) { flags[k] = argv[++i]; } else { flags[k] = true; }
+    if (v !== undefined) { flags[k] = v; } else if (!SWITCHES.has(k) && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--')) { flags[k] = argv[++i]; } else { flags[k] = true; }
   } else { pos.push(a); }
 }
 const flag = (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : undefined);
@@ -104,15 +107,23 @@ Code & logs
 Head unit / board (adb)
   device connect <ip[:port]>                      adb connect and remember the board (.aas/device.json)
   device info                                     Model, Android version, automotive?, displays, current user
+  device displays                                 Logical number (for --display), size and name of every display
   device launch <package> [activity] [--display n]
   device stop <package>
-  device tap (--id <id> | --text <t> | --desc <d> | --index <n> | <x> <y>) [--display n]
+  device tap <selector> [--long] [--diff]         Refuses when several elements match. --diff prints what changed
+  device tap <x> <y> [--diff]                     Device pixels
+  device wait-for <selector> [--gone] [--timeout 10]
+  device scroll-to <selector> [--in <id>] [--dir down|up|left|right]
   device text <text>  |  device key <KEYCODE_…>  |  device swipe <x1> <y1> <x2> <y2> [ms]
   device back | home | wait <ms>
+     <selector> = --text <t> | --id <id> | --desc <d>  [--near <text in the same row>] [--nth <n>] [--package <pkg>]  or --index <n> from ui-dump
   device instrument <testPackage> [--class <fqcn[#method]>] [--runner <runner>]
   device shell -- <read-only command>
   install-apk [--module app] [--test] [--apk <path>] [--no-grant]
-  ui-dump [--package <pkg>] [--max 80] [--display n]  Compact screen list, ⚠ touch targets < 76 dp
+  ui-dump [--package <pkg>] [--max 80] [--display n]
+                                                  Screen list with states, windows, names of icons' rows, ⚠ touch targets < 76 dp
+  screenshot [file.png] [--display n] [--region <x1,y1,x2,y2>]
+                                                  PNG in device pixels; --region enlarges a part, e.g. an icon without a name
 
 Evidence
   evidence start <name> [--figma <url>]
@@ -190,19 +201,92 @@ async function main() {
       return;
     }
     case 'ui-dump': {
-      const display = num('display');
-      const [nodes, info] = await Promise.all([dumpUi(display), deviceInfo()]);
-      if (!nodes.length) { return out('UI dump is empty (screen off, secure window or uiautomator busy). Wait 1 s and retry.'); }
-      return out(formatUi(nodes, info.density, info.automotive, num('max') ?? 80, flag('package')));
+      const [els, info] = await Promise.all([readTree(num('display')), deviceInfo()]);
+      if (num('display')) { // every display has its own density
+        const d = (await sh(`wm density -d ${num('display')}`)).out.match(/(?:Override|Physical) density: (\d+)/g)?.pop()?.split(': ')[1];
+        if (d) { info.density = Number(d); }
+      }
+      if (!els.length) { fail(`The UI tree of display ${num('display') ?? 0} is empty (screen off, secure window or wrong display). Try: device displays, screenshot`); }
+      writeJson('ui.json', els);
+      if (flag('package') && !els.some((e) => e.pkg === flag('package'))) { return out(`Nothing of ${flag('package')} is on the display. Shown now: ${[...new Set(els.map((e) => e.pkg))].join(', ')}`); }
+      return out(`${info.automotive ? '' : '⚠ Not an Android Automotive build — results may not reflect the car.\n'}${formatTree(els, info.density, num('max') ?? 80, flag('package'))}`);
     }
+    case 'screenshot': return screenshotCmd();
     case 'evidence': return evidenceCmd();
     default: fail(`Unknown command "${cmd}". Run: aas-tools help`);
   }
 }
 
+const numbers = (s: string, n: number, usage: string): number[] => {
+  const v = s.split(/[,x ]+/).map(Number);
+  if (v.length !== n || v.some((x) => !Number.isFinite(x))) { fail(`"${s}" is not valid, use ${usage}`); }
+  return v;
+};
+
+async function screenshotCmd() {
+  const display = num('display') ?? 0;
+  const { img, png } = await screenshot(display);
+  const full: Bounds = [0, 0, img.w, img.h];
+  let region = full;
+  if (flag('region')) {
+    const [a, b, c, d] = numbers(flag('region')!, 4, '--region x1,y1,x2,y2 in device pixels').map(Math.round);
+    region = [Math.max(0, a), Math.max(0, b), Math.min(img.w, c), Math.min(img.h, d)];
+    if (region[2] - region[0] < 8 || region[3] - region[1] < 8) { fail(`--region is outside the screen (${img.w}x${img.h}) or too small`); }
+  }
+  const rw = region[2] - region[0], rh = region[3] - region[1];
+  // A part is enlarged, so that small icons are clear.
+  const scale = Math.min(1280 / Math.max(rw, rh), 6);
+  const data = region === full ? png : encodePng(cropResize(img, region, Math.max(1, Math.round(rw * scale)), Math.max(1, Math.round(rh * scale))));
+  const file = path.resolve(cwd, pos[0] ?? path.join('.aas', 'screens', `${stamp()}.png`));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, data);
+  out([`${path.relative(cwd, file)}  ${region === full ? `${img.w}x${img.h}` : `area ${region.join(',')} of ${img.w}x${img.h}, enlarged ${scale.toFixed(1)}x`}${display ? ` on display ${display}` : ''}`,
+    isBlank(img) ? '⚠ The whole picture has one colour: secure window (FLAG_SECURE), screen off, or nothing drawn yet.' : '',
+  ].filter(Boolean).join('\n'));
+}
+
+const selector = (): Selector => ({ id: flag('id'), text: flag('text'), desc: flag('desc'), near: flag('near'), pkg: flag('package'), nth: num('nth') });
+const hasSelector = (s: Selector) => s.id !== undefined || s.text !== undefined || s.desc !== undefined || s.near !== undefined;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The number is from the last ui-dump. It must still mean the same element. */
+function byIndex(els: El[], n: number): El {
+  const old = readJson<El[]>('ui.json', []).find((e) => e.n === n);
+  if (!old) { fail(`There is no element ${n} in the last ui-dump. Run ui-dump first.`); }
+  const same = els.filter((e) => e.label === old!.label && e.id === old!.id && e.cls === old!.cls && e.near === old!.near);
+  const e = same.find((x) => x.b.join() === old!.b.join()) ?? (same.length === 1 ? same[0] : undefined);
+  if (!e) { fail(`The screen changed since the last ui-dump, element ${n} is not there any more. Run ui-dump again.`); }
+  return e!;
+}
+
+function one(els: El[], sel: Selector): El {
+  let hits = select(els, sel);
+  const usable = hits.filter(actionable);
+  if (hits.length > 1 && usable.length === 1) { hits = usable; }
+  if (!hits.length) { fail('No element matches. Run ui-dump; if it is visible but not in the tree, see references/ui-tree.md of the skill android-ui-automation.'); }
+  if (hits.length > 1) { fail(`${hits.length} elements match, nothing was tapped. Add --near "<text in the same row>" or --nth <n>:\n${hits.slice(0, 12).map((e) => describe(e)).join('\n')}`); }
+  return hits[0];
+}
+
+interface Look { els?: El[]; img?: Img }
+async function look(display: number): Promise<Look> {
+  const l: Look = {};
+  try { l.els = await readTree(display); } catch (e) { if (!(e instanceof TreeError)) { throw e; } }
+  try { l.img = (await screenshot(display)).img; } catch { /* a virtual display has no picture */ }
+  return l;
+}
+
+function reportChange(a: Look, b: Look): string {
+  const l: string[] = [];
+  if (a.els && b.els) { const c = changes(a.els, b.els); l.push(c.length ? `tree changed:\n${c.join('\n')}` : 'tree: no change'); } else { l.push('tree: not available'); }
+  if (a.img && b.img) { const d = compare(a.img, b.img); l.push(d.box ? `picture: ${(d.share * 100).toFixed(d.share < 0.01 ? 2 : 0)}% changed, inside ${d.box.join(',')}` : 'picture: no change'); }
+  return l.join('\n');
+}
+
 async function deviceCmd() {
   const action = pos.shift();
   const display = num('display');
+  const D = display !== undefined ? `-d ${display} ` : '';
   switch (action) {
     case 'connect': {
       const host = pos[0] ?? fail('usage: device connect <ip[:port]>');
@@ -230,29 +314,74 @@ async function deviceCmd() {
       return out(r.out.split('\n').filter((l) => /Status|Activity|TotalTime|Error|Events injected|No activities/i.test(l)).join('\n') || r.out.slice(0, 400));
     }
     case 'stop': await sh(`am force-stop ${pos[0]}`); return out(`stopped ${pos[0]}`);
+    case 'displays': return out((await displays()).map((d) => `${d.id}: ${d.name} ${d.size}${d.physical ? '' : ` (virtual, no screenshot: ${d.unique})`}`).join('\n') || 'none found');
     case 'tap': {
-      let x = pos[0] !== undefined ? Number(pos[0]) : undefined;
-      let y = pos[1] !== undefined ? Number(pos[1]) : undefined;
-      let what = `(${x},${y})`;
-      if (x === undefined || y === undefined) {
-        const nodes = await dumpUi(display);
-        const n = findNode(nodes, { id: flag('id'), text: flag('text'), desc: flag('desc'), index: num('index') });
-        if (!n) { fail('No node matches. Run: aas-tools ui-dump'); }
-        x = Math.round((n!.b[0] + n!.b[2]) / 2); y = Math.round((n!.b[1] + n!.b[3]) / 2);
-        what = `[${n!.idx}] ${n!.cls} "${n!.text || n!.desc || n!.id}" @(${x},${y})`;
+      const sel = selector(), index = num('index');
+      const before = flags.diff ? await look(display ?? 0) : undefined;
+      let x: number, y: number, what: string;
+      if (index !== undefined || hasSelector(sel)) {
+        const els = before?.els ?? await readTree(display);
+        const e = index !== undefined ? byIndex(els, index) : one(els, sel);
+        [x, y] = center(e);
+        what = `${describe(e)}${e.flags.includes('disabled') ? ' ⚠ it is disabled' : ''}`;
+      } else {
+        [x, y] = numbers(pos.join(' '), 2, 'device tap <x> <y>, or a selector such as --text');
+        what = `(${x},${y})`;
       }
-      const r = await sh(`input ${display !== undefined ? `-d ${display} ` : ''}tap ${x} ${y}`);
-      return out(r.code === 0 ? `tapped ${what}` : `tap failed: ${r.out}`);
+      const r = await sh(flags.long ? `input ${D}swipe ${x} ${y} ${x} ${y} 1000` : `input ${D}tap ${x} ${y}`);
+      if (r.code !== 0 || /Error|Exception/.test(r.out)) { fail(`tap failed: ${r.out.slice(0, 400)}`); }
+      out(`${flags.long ? 'long-pressed' : 'tapped'} ${what}`);
+      if (before) { await sleep(700); out(reportChange(before, await look(display ?? 0))); }
+      return;
+    }
+    case 'wait-for': {
+      const sel = selector(), end = Date.now() + (num('timeout') ?? 10) * 1000;
+      if (!hasSelector(sel)) { fail('usage: device wait-for --text <t> | --id <id> | --desc <d> [--gone] [--timeout sec]'); }
+      let last = '';
+      for (;;) {
+        try {
+          const hits = select(await readTree(display), sel);
+          last = '';
+          if (!!hits.length !== !!flags.gone) { return out(flags.gone ? 'gone' : describe(hits[0])); }
+        } catch (e) { if (!(e instanceof TreeError)) { throw e; } last = e.message; }
+        if (Date.now() > end) { return fail(`Timeout: ${flags.gone ? 'still there' : 'not found'}. ${last}`); }
+        await sleep(300);
+      }
+    }
+    case 'scroll-to': {
+      const sel = selector(), dir = flag('dir') ?? 'down';
+      if (!hasSelector(sel) || !['down', 'up', 'left', 'right'].includes(dir)) { fail('usage: device scroll-to --text <t> [--in <id>] [--dir down|up|left|right]'); }
+      let seen = '';
+      for (let i = 0; i < 40; i++) {
+        const els = await readTree(display);
+        const hit = select(els, sel)[0];
+        if (hit) { return out(`${describe(hit)}${i ? ` after ${i} swipes` : ''}`); }
+        const now = JSON.stringify(els.map((e) => [e.label, e.b]));
+        if (now === seen) { return fail(`Not found, the end was reached after ${i - 1} swipes. Try --dir ${dir === 'down' ? 'up' : 'down'}.`); }
+        seen = now;
+        const area = (e: El) => (e.b[2] - e.b[0]) * (e.b[3] - e.b[1]);
+        const box = els.filter((e) => (flag('in') ? e.id === flag('in') : e.flags.includes('scrollable') && (!sel.pkg || e.pkg === sel.pkg))).sort((a, b) => area(b) - area(a))[0];
+        if (!box) { return fail(`Not found, and there is ${flag('in') ? `no element with id ${flag('in')}` : 'nothing scrollable in the tree'}.`); }
+        const [x1, y1, x2, y2] = box.b, [cx, cy] = center(box);
+        const vertical = dir === 'down' || dir === 'up', size = vertical ? y2 - y1 : x2 - x1;
+        // Slow and less than one page, so that no item is skipped.
+        const step = Math.round(size * 0.3) * (dir === 'down' || dir === 'right' ? 1 : -1);
+        const p = vertical ? [cx, cy + step, cx, cy - step] : [cx + step, cy, cx - step, cy];
+        await sh(`input ${display !== undefined ? `-d ${display} ` : ''}swipe ${p.join(' ')} 600`);
+        await sleep(400);
+      }
+      return fail('Not found after 40 swipes.');
     }
     case 'text': {
-      const t = pos.join(' ').replace(/ /g, '%s').replace(/(["'`\\$&|;<>()])/g, '\\$1');
-      await sh(`input text "${t}"`); return out(`typed ${JSON.stringify(pos.join(' '))}`);
+      const t = pos.join(' ');
+      if (!/^[\x20-\x7e]*$/.test(t)) { fail('adb can only type ASCII letters. Type other text by hand or with a test keyboard.'); }
+      await sh(`input ${D}text '${t.replace(/ /g, '%s').replace(/'/g, `'\\''`)}'`); return out(`typed ${JSON.stringify(t)}`);
     }
-    case 'key': await sh(`input keyevent ${pos[0] ?? 'KEYCODE_ENTER'}`); return out(`key ${pos[0]}`);
-    case 'swipe': await sh(`input swipe ${pos.slice(0, 4).join(' ')} ${pos[4] ?? 300}`); return out('swiped');
-    case 'back': await sh('input keyevent KEYCODE_BACK'); return out('back');
-    case 'home': await sh('input keyevent KEYCODE_HOME'); return out('home');
-    case 'wait': await new Promise((r) => setTimeout(r, Math.min(Number(pos[0] ?? 1000), 30000))); return out(`waited ${pos[0] ?? 1000}ms`);
+    case 'key': await sh(`input ${D}keyevent ${pos[0] ?? 'KEYCODE_ENTER'}`); return out(`key ${pos[0]}`);
+    case 'swipe': await sh(`input ${D}swipe ${pos.slice(0, 4).join(' ')} ${pos[4] ?? 300}`); return out('swiped');
+    case 'back': await sh(`input ${D}keyevent KEYCODE_BACK`); return out('back');
+    case 'home': await sh(`input ${D}keyevent KEYCODE_HOME`); return out('home');
+    case 'wait': await sleep(Math.min(Number(pos[0] ?? 1000), 30000)); return out(`waited ${pos[0] ?? 1000}ms`);
     case 'instrument': {
       const pkg = pos[0] ?? fail('usage: device instrument <testPackage> [--class fqcn]');
       const cls = flag('class') ? ` -e class ${flag('class')}` : '';
@@ -290,7 +419,8 @@ async function evidenceCmd() {
     const n = ev.steps.length + 1;
     const result = (flag('result') as 'pass' | 'fail' | 'info') ?? 'info';
     const shot = `${String(n).padStart(2, '0')}_${safe(title)}.png`;
-    const ok = await screencap(path.join(ev.dir, shot), num('display'));
+    let ok = true;
+    try { fs.writeFileSync(path.join(ev.dir, shot), (await screenshot(num('display'))).png); } catch (e) { ok = false; process.stderr.write(`${(e as Error).message}\n`); }
     const log = flags.log || result === 'fail' ? await logSnippet(flag('package')) : undefined;
     ev.steps.push({ n, title, result, note: flag('note'), shot: ok ? shot : undefined, log, time: stamp() });
     writeJson('evidence-run.json', ev);
@@ -306,4 +436,4 @@ async function evidenceCmd() {
   fail('usage: evidence start <name> | capture <title> [--result pass|fail] | finish');
 }
 
-main().catch((e) => fail(String(e?.stack ?? e)));
+main().catch((e) => fail(e instanceof TreeError ? e.message : String(e?.stack ?? e)));

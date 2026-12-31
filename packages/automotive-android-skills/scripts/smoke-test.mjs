@@ -19,6 +19,7 @@ assert(existsSync(join(proj, '.agents/skills/aaos-toolkit/scripts/aas-tools.mjs'
 assert(existsSync(join(proj, '.aas/aas-tools.mjs')), 'toolkit shim .aas/aas-tools.mjs');
 const tdd = join(proj, '.claude/skills/figma-compose-tdd');
 assert(['SKILL.md', 'engine/ComposeRobot/parser.py', 'scripts/test-lock.py', 'scripts/scaffold.py', 'templates/testing/AppComposeRule.kt.tmpl', 'copilot/figma-compose-tdd-locked-tests.instructions.md'].every((f) => existsSync(join(tdd, f))), 'figma-compose-tdd installed with engine, scripts, templates');
+assert(['SKILL.md', 'references/ui-tree.md', 'references/automotive.md', 'references/uiautomator-tests.md'].every((f) => existsSync(join(proj, '.claude/skills/android-ui-automation', f))), 'android-ui-automation installed with references');
 assert(!existsSync(join(tdd, 'engine/ComposeRobot/__pycache__')), 'no __pycache__ in the package');
 try {
   execSync('python3 -c "import sys; assert sys.version_info >= (3, 9)"');
